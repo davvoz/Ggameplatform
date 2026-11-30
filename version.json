@@ -1,8 +1,17 @@
 {
-  "version": "5.27.0",
-  "timestamp": "2026-11-24T01:41:19.317Z",
-  "buildNumber": 646,
+  "version": "5.27.1",
+  "timestamp": "2026-11-30T16:35:22.193Z",
+  "buildNumber": 647,
   "changelog": [
+    {
+      "version": "5.27.1",
+      "date": "2026-11-30",
+      "type": "patch",
+      "changes": [
+        "fix: [NM] monsters stuck at the screen edge, spawning over the mage, walking on air",
+        "🔖 Bump version to 5.27.0 [skip-version]"
+      ]
+    },
     {
       "version": "5.27.0",
       "date": "2026-11-24",
@@ -82,15 +91,6 @@
       "changes": [
         "fix:[AD] implement weekly challenge feature with ads and UI updates",
         "🔖 Bump version to 5.24.4 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.24.4",
-      "date": "2026-11-16",
-      "type": "patch",
-      "changes": [
-        "fix: [AD] enhance keyboard focus handling for game canvas and add related tests",
-        "🔖 Bump version to 5.24.3 [skip-version]"
       ]
     }
   ]

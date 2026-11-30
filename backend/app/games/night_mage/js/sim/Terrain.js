@@ -5,12 +5,27 @@
  */
 const SNAP = 8;
 const MIN_LEDGE = 140;
-/** Off the screen, a layer continues at its edge height if it reaches this close to the edge. */
+/**
+ * A layer painted to within this many pixels of an edge reaches the edge, and goes on at
+ * that height off the screen: the editor's brush stops a pixel or two short, and that gap
+ * at the side of the floor was a pit monsters fell into and stayed in.
+ */
 const EDGE_REACH = 16;
 
 /** The same surfaces seen in a mirror, for flipped scenes. */
 export function mirrorLayers(layers) {
     return layers.map((layer) => [...layer].reverse());
+}
+
+/** The layer with the pixels between its painted ends and the screen's edges filled, when they are few. */
+function toTheEdges(layer) {
+    const filled = [...layer];
+    const first = filled.findIndex((y) => y != null);
+    if (first > 0 && first < EDGE_REACH) filled.fill(filled[first], 0, first);
+    const last = filled.findLastIndex((y) => y != null);
+    const short = filled.length - 1 - last;
+    if (last >= 0 && short > 0 && short < EDGE_REACH) filled.fill(filled[last], last + 1);
+    return filled;
 }
 
 function segmentsOf(layer, index) {
@@ -36,7 +51,7 @@ export class Terrain {
     constructor({ width, height, layers }) {
         this.#width = width;
         this.height = height;
-        this.#layers = layers.filter((layer) => layer.some((y) => y != null));
+        this.#layers = layers.filter((layer) => layer.some((y) => y != null)).map(toTheEdges);
         this.#ledges = this.#layers
             .flatMap((layer, i) => segmentsOf(layer, i))
             .filter((s) => s.maxX - s.minX >= MIN_LEDGE)
@@ -52,12 +67,9 @@ export class Terrain {
         return this.#ledges;
     }
 
+    /** Off the screen: the layer's height at that edge, if it reaches it (`toTheEdges`). */
     #edgeOf(layer, fromLeft) {
-        for (let step = 0; step < EDGE_REACH; step++) {
-            const y = layer[fromLeft ? step : this.#width - 1 - step];
-            if (y != null) return y;
-        }
-        return null;
+        return layer[fromLeft ? 0 : this.#width - 1] ?? null;
     }
 
     #surfaceOf(layerIndex, x) {

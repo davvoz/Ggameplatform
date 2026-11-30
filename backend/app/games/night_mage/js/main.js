@@ -27,6 +27,18 @@ import { Sight } from './ui/Sight.js';
 
 /** Backgrounds are baked a little sharper than the arena, for big screens. */
 const BACKDROP_SCALE = 1.5;
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+/**
+ * For testing on a local server only: `?maps=burning_ruins,blood_grove` plays just those maps,
+ * in that order. Anywhere else, or with no known id, every map as usual.
+ */
+function mapsForTesting(specs) {
+    if (!LOCAL_HOSTS.has(globalThis.location?.hostname)) return specs;
+    const ids = new URLSearchParams(globalThis.location.search).get('maps')?.split(',') ?? [];
+    const chosen = ids.map((id) => specs.find((spec) => spec.id === id.trim())).filter(Boolean);
+    return chosen.length > 0 ? chosen : specs;
+}
 
 async function loadSurfaces() {
     const entries = await Promise.all(Object.entries(SCENES).map(async ([key, scene]) => {
@@ -54,7 +66,7 @@ async function boot(chrome) {
         scenes.load(),
         connecting,
     ]);
-    const maps = buildMaps(MAPS, surfaces);
+    const maps = buildMaps(mapsForTesting(MAPS), surfaces);
 
     const icons = paintPickups();
     const shotArt = paintShots();

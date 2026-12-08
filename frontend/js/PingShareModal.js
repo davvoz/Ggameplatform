@@ -14,10 +14,11 @@ const SIGN_KEYCHAIN = 'keychain';
 const SIGN_POSTING_KEY = 'posting_key';
 
 class PingShareModal {
-    constructor(pingsAPI, authManager, { onShared = null } = {}) {
+    constructor(pingsAPI, authManager, { onShared = null, onClose = null } = {}) {
         this.pingsAPI = pingsAPI;
         this.authManager = authManager;
         this.onShared = onShared;
+        this.onClose = onClose;
         this.modalElement = null;
         this.sessionId = null;
         this.preview = null;
@@ -263,6 +264,7 @@ class PingShareModal {
         this.modalElement = null;
         modal.classList.remove('active');
         setTimeout(() => modal.remove(), 300);
+        this.onClose?.();
     }
 }
 

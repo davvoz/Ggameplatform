@@ -1086,6 +1086,15 @@ function setupPingShareButton(runtime) {
     let gamePicture = null;       // a picture the game painted of its result (sent just before its game over)
     let endedPicture = null;
     const hide = () => { shareButton.hidden = true; };
+    // The keyboard belongs to the game: a press on these buttons must not take it,
+    // and closing them gives it back, or the game's "press a key to play again"
+    // stops answering until the player clicks inside it.
+    shareButton.addEventListener('mousedown', (e) => e.preventDefault());
+    const giveKeysBack = () => document.getElementById('game-iframe')?.contentWindow?.focus();
+    const dismiss = () => {
+        hide();
+        giveKeysBack();
+    };
 
     runtime.on('shareCard', (payload) => {
         gamePicture = sharePictureOf(payload);
@@ -1115,10 +1124,10 @@ function setupPingShareButton(runtime) {
         if (endedSession && data?.score > 0 && data.score !== endedSession.score) hide();
     });
 
-    shareButton.querySelector('.ping-share-btn-dismiss').addEventListener('click', hide);
+    shareButton.querySelector('.ping-share-btn-dismiss').addEventListener('click', dismiss);
     shareButton.querySelector('.ping-share-btn-main').addEventListener('click', () => {
         if (!endedSession) return;
-        const modal = new PingShareModal(new PingsAPI(), AuthManager, { onShared: hide });
+        const modal = new PingShareModal(new PingsAPI(), AuthManager, { onShared: hide, onClose: giveKeysBack });
         modal.show(endedSession.session_id, { picture: endedSession.picture });
     });
 }

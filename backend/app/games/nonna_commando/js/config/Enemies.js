@@ -26,12 +26,16 @@ export const EnemyDefs = Object.freeze({
     turret: { hp: 16, w: 22, h: 20, points: 500, material: 'metal' },
     sniper: { hp: 2, w: 14, h: 26, points: 300, melee: true, material: 'flesh' },
     guard: { hp: 8, w: 16, h: 30, points: 400, melee: true, material: 'metal' },
+    // scenery that hurts: no hit points that matter, never a target
+    bridge: { hp: 1, w: 76, h: 24, points: 0, flying: true, material: 'metal' },
 
     // mini bosses and bosses: points are fixed, not multiplied
     panzerpig: { hp: 110, w: 62, h: 36, points: 8000, material: 'metal', boss: true, name: 'PANZERPIG' },
     torta: { hp: 300, w: 70, h: 92, points: 25000, material: 'wood', boss: true, name: 'TORTA MAXIMA' },
+    conductor: { hp: 150, w: 26, h: 44, points: 10000, material: 'flesh', boss: true, name: 'IL CONTROLLORE' },
+    loco: { hp: 300, w: 100, h: 60, points: 35000, material: 'metal', boss: true, name: 'SUPREMO EXPRESS' },
     gelato: { hp: 150, w: 70, h: 40, points: 10000, material: 'metal', boss: true, name: 'GELATO ASSAULT VAN' },
-    pinata: { hp: 340, w: 80, h: 40, points: 30000, flying: true, material: 'wood', boss: true, name: 'PINATA CHOPPER' },
+    pinata: { hp: 240, w: 80, h: 40, points: 30000, flying: true, material: 'wood', boss: true, name: 'PINATA CHOPPER' },
     baffone: { hp: 190, w: 30, h: 46, points: 12000, material: 'flesh', boss: true, name: 'CAPITANO BAFFONE' },
-    throne: { hp: 620, w: 76, h: 104, points: 60000, material: 'metal', boss: true, name: 'THE SUPREMO' },
+    throne: { hp: 300, w: 76, h: 104, points: 60000, material: 'metal', boss: true, name: 'THE SUPREMO' },
 });

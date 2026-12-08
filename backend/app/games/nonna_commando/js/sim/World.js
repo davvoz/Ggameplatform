@@ -68,6 +68,8 @@ export class World {
             this.props.push(prop);
             if (prop.blocker) this.blockers.push(prop.blocker);
         }
+        // solid walls: the ends of the cars a flat wagon sits between
+        for (const w of level.walls ?? []) this.blockers.push({ ...w, active: true });
         level.hostages?.forEach((h, i) => {
             this.hostages.push(new Hostage(h.x, h.y ?? this.terrain.groundY(h.x), h.gift, i % 3));
         });

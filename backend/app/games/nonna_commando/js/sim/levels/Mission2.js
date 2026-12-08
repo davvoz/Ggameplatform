@@ -30,6 +30,7 @@ export const Mission2 = {
     ],
     props: [
         prop('crate', 300, 'cannolo'),
+        prop('crate', 975, 'life', 118),
         prop('barrel', 610), prop('barrel', 630),
         prop('crate', 1980, 'tooth'),
         prop('speaker', 2480),

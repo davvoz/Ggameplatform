@@ -32,7 +32,10 @@ export const PlayerTuning = Object.freeze({
     width: 14,
     height: 28,
     crouchHeight: 16,
-    maxHearts: 3,
+    /** hearts at the start and after each lost life */
+    startHearts: 3,
+    /** hearts picked up beyond the start stack up to this */
+    maxHearts: 9,
     startLives: 3,
     startBombs: 10,
     maxBombs: 30,

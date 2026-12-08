@@ -87,7 +87,7 @@ export class GameAudio {
                     if (e.s !== 'final') this.music.play(this.#levelTrack);
                     break;
                 case Ev.MUSIC:
-                    if (['town', 'harbor', 'palace'].includes(e.s)) this.#levelTrack = e.s;
+                    if (['town', 'harbor', 'train', 'palace'].includes(e.s)) this.#levelTrack = e.s;
                     this.music.play(e.s);
                     break;
                 default: break;

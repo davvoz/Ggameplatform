@@ -8,10 +8,19 @@ import { Effects } from './Effects.js';
 import { Hud } from './Hud.js';
 import { PixelCanvas, makeCanvas } from './PixelCanvas.js';
 import { StreetPainter, paintBackdrop } from './art/SceneryArt.js';
+import { RAIL_Y } from './art/TrainArt.js';
 
 const CHUNK = 128;
 const FAR_SPEED = 0.12;
 const MID_SPEED = 0.4;
+/** a moving mission (the train) rushes its scenery past: share of the speed each layer gets */
+const FAR_RUSH = 0.06;
+const MID_RUSH = 1;
+const SLEEPER_STEP = 10;
+/** speech bubbles stay below the score; below the lives and kids counters too when they reach the sides */
+const SPEECH_TOP = 26;
+const SPEECH_TOP_SIDE = 48;
+const SPEECH_HUD_SIDE = 84;
 /** close up, at most this many rows of the picture are left out, at most CUT_BOTTOM of them below the street */
 const MAX_CUT = 48;
 const CUT_BOTTOM = 12;
@@ -50,6 +59,10 @@ export class Renderer {
     #chunkCount = 0;
     #viewX = 0;
     #viewY = 0;
+    /** scenery speed of the mission, pixels per frame */
+    #rush = 0;
+    /** the cars of a train mission, for their wheels */
+    #cars = null;
 
     /**
      * @param {HTMLCanvasElement} canvas
@@ -142,6 +155,7 @@ export class Renderer {
 
         this.#drawBackdrop(ctx, camX);
         this.#drawStreet(ctx);
+        if (this.#cars) this.#drawRunningGear(ctx);
         if (sim && cameraX === undefined) {
             ctx.save();
             ctx.translate(-this.#viewX, -this.#viewY);
@@ -176,6 +190,8 @@ export class Renderer {
             this.#backdrops.set(level.theme, { sky: sky.toCanvas(), far: far.toCanvas(), mid: mid.toCanvas() });
         }
         this.#backdrop = this.#backdrops.get(level.theme);
+        this.#rush = level.rush ?? 0;
+        this.#cars = level.cars ?? null;
         this.#street = new StreetPainter(level.theme, level, new Terrain(level));
         for (const c of this.#chunks.values()) this.#spare.push(c);
         this.#chunks.clear();
@@ -187,8 +203,27 @@ export class Renderer {
         const b = this.#backdrop;
         if (!b) return;
         ctx.drawImage(b.sky, 0, 0);
-        this.#strip(ctx, b.far, camX * FAR_SPEED);
-        this.#strip(ctx, b.mid, camX * MID_SPEED);
+        const run = this.frame * this.#rush;
+        this.#strip(ctx, b.far, camX * FAR_SPEED + run * FAR_RUSH);
+        this.#strip(ctx, b.mid, camX * MID_SPEED + run * MID_RUSH);
+    }
+
+    /** Sleepers rushing under the train and its wheels turning. */
+    #drawRunningGear(ctx) {
+        const y = RAIL_Y - this.#viewY;
+        const run = this.frame * this.#rush;
+        ctx.fillStyle = C.sleeper;
+        for (let x = -Math.round((this.#viewX + run) % SLEEPER_STEP); x < View.width; x += SLEEPER_STEP) ctx.fillRect(x, y + 1, 6, 3);
+        ctx.fillStyle = C.rail;
+        ctx.fillRect(0, y - 1, View.width, 2);
+        const turn = `wheel${(this.frame >> 1) & 3}`;
+        for (const car of this.#cars) {
+            if (car.kind === 'loco' || car.x > this.#viewX + View.width + 20 || car.x + car.w < this.#viewX - 20) continue;
+            const inset = car.kind === 'flat' ? 22 : 26;
+            for (const wx of [car.x + inset, car.x + inset + 15, car.x + car.w - inset - 15, car.x + car.w - inset]) {
+                this.bank.draw(ctx, turn, wx - this.#viewX, y);
+            }
+        }
     }
 
     #strip(ctx, img, offset) {
@@ -450,7 +485,9 @@ export class Renderer {
     #speech(ctx, text, x, y) {
         const width = this.font.measure(text);
         const bx = Math.round(Math.max(this.#viewX + 2, Math.min(this.#viewX + View.width - width - 6, x - width / 2 - 3)));
-        const by = Math.round(Math.max(26, y - 12));
+        const sx = bx - this.#viewX;
+        const underSideHud = sx < SPEECH_HUD_SIDE || sx + width + 6 > View.width - SPEECH_HUD_SIDE;
+        const by = Math.round(Math.max(underSideHud ? SPEECH_TOP_SIDE : SPEECH_TOP, y - 12));
         ctx.fillStyle = C.ink;
         ctx.fillRect(bx - 1, by - 1, width + 8, 13);
         ctx.fillStyle = C.white;

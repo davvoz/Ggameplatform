@@ -6,8 +6,21 @@ import { Btn } from './Buttons.js';
 import { Ev } from './Events.js';
 
 /**
- * Nonna. Runs, jumps, crouches, shoots in three directions (eight with the
- * heavy machinegun sweep), smacks with her slipper when someone gets too close
+ * The aim step for the held directions: up beats everything, down only counts
+ * in the air, and a direction held with either one tilts the aim to 45 degrees.
+ * @returns {number} -4 up, -2 up diagonal, 0 forward, 2 down diagonal, 4 down
+ */
+export function aimFor(up, downInAir, axis) {
+    const tilt = axis === 0 ? 4 : 2;
+    if (up) return -tilt;
+    if (downInAir) return tilt;
+    return 0;
+}
+
+/**
+ * Nonna. Runs, jumps, crouches, shoots forward, up, down in the air and on the
+ * diagonals (every step in between with the heavy machinegun sweep), smacks
+ * with her slipper when someone gets too close
  * and throws explosive meatballs.
  *
  * States: alive, dying, respawn (floating down under her umbrella), out.
@@ -17,7 +30,7 @@ export class Player {
     facing = 1;
     state = 'alive';
     stateTicks = 0;
-    hearts = P.maxHearts;
+    hearts = P.startHearts;
     lives = P.startLives;
     bombs = P.startBombs;
     crouching = false;
@@ -126,8 +139,14 @@ export class Player {
         return true;
     }
 
+    /** Hearts stack beyond the starting three, up to the cap. */
     heal(amount) {
         this.hearts = Math.min(P.maxHearts, this.hearts + amount);
+    }
+
+    /** Between missions: back to the starting hearts, keeping any extra. */
+    refill() {
+        this.hearts = Math.max(this.hearts, P.startHearts);
     }
 
     #act(world, input) {
@@ -146,8 +165,7 @@ export class Player {
 
         this.#jump(world, input, down);
 
-        // aim: up beats everything, down only in the air
-        this.aimStep = up ? -4 : (down && !b.onGround ? 4 : 0);
+        this.aimStep = aimFor(up, down && !b.onGround, axis);
 
         const wasGround = b.onGround;
         const landed = moveBody(b, world.terrain, world.blockers, P.gravity, P.maxFall);
@@ -263,7 +281,7 @@ export class Player {
     }
 
     #respawn(world) {
-        this.hearts = P.maxHearts;
+        this.hearts = P.startHearts;
         this.bombs = Math.max(this.bombs, P.startBombs);
         this.arsenal.reset();
         this.crouching = false;

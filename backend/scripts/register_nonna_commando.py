@@ -9,7 +9,7 @@ players' quest progress are kept.
 
 Ranked / STEEM:
   The game is ranked from day one. The score is the arcade score of a whole
-  run (three missions) and the platform keeps each player's best of the week.
+  run (four missions) and the platform keeps each player's best of the week.
   Everybody plays the same seeded run for a week. The coin rewards are copied
   from REWARDS_FROM, STEEM amounts included.
 
@@ -47,10 +47,11 @@ GAME_DATA = {
     "title": "Nonna Commando",
     "description": (
         "The Supremo bulldozed Nonna's trattoria to build the stage for his "
-        "birthday party. Bad idea. Run and gun through three missions of party "
-        "conscripts, dynamite clowns, a cake on chicken legs and the birthday "
-        "boy himself. Kill fast and up close to heat up the multiplier, free "
-        "the grandkids, find the gold teeth, and top the weekly leaderboard."
+        "birthday party. Bad idea. Run and gun through four missions of party "
+        "conscripts, dynamite clowns, a cake on chicken legs, a runaway express "
+        "and the birthday boy himself. Kill fast and up close to heat up the "
+        "multiplier, free the grandkids, find the gold teeth, and top the "
+        "weekly leaderboard."
     ),
     "author": "Cur8 Games",
     "version": "1.0.0",
@@ -65,7 +66,7 @@ GAME_DATA = {
         "controls": "Keyboard: arrows/WASD, Z fire, X jump, C meatball. Gamepad supported. Touch: stick and buttons, landscape.",
         "modes": ["Weekly campaign"],
         "features": [
-            "Three missions, two mini bosses, three bosses",
+            "Four missions, three mini bosses, four bosses",
             "Heat multiplier up to x8, style bonuses, end-of-mission tally",
             "Same seeded run for everybody, new every week",
             "Deterministic fixed-timestep simulation",

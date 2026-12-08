@@ -2,8 +2,9 @@
 
 A run-and-gun arcade game for the weekly leaderboard. The Supremo bulldozed
 Nonna's trattoria to build the stage for his 50th birthday party. Bad idea.
-Three missions (a seaside town at sunset, the harbour at night, the palace),
-two mini bosses, three bosses, one furious grandmother with a red bandana.
+Four missions (a seaside town at sunset, the harbour at night, an express
+train at dawn, the palace), three mini bosses, four bosses, one furious
+grandmother with a red bandana.
 
 Everybody plays the same seeded run for a week; the score of a whole run goes
 to the platform leaderboard.
@@ -12,7 +13,7 @@ to the platform leaderboard.
 
 | | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Move, aim up, crouch / aim down in the air | Arrows or WASD | Stick, d-pad | Left stick (appears under the thumb) |
+| Move, aim up, crouch / aim down in the air; a direction with up (or down in the air) aims on the diagonal | Arrows or WASD | Stick, d-pad | Left stick (appears under the thumb) |
 | Fire (hold for auto fire; the slipper when someone is close) | Z, J, Ctrl | X, Y, RT | FIRE |
 | Jump (down + jump drops through platforms) | X, K, Space | A | JUMP |
 | Meatball bomb | C, L, Shift | B, RB, LT | BOMB |
@@ -22,6 +23,10 @@ The army's house rule, so every shot can be read: standing soldiers shoot at
 chest height (crouch), kneeling ones and shockwaves come low (jump), anything
 that arcs shows where it lands, anything with a red blink can be shot down.
 Moves that need a crouch or a jump flash DUCK! or JUMP!.
+
+On the train the fight runs along the carriage roofs. Low road bridges sweep
+over it (DUCK! flashes twice before each): crouch, or be down in a flat wagon;
+they knock down soldiers too. Climbing out of a flat wagon takes a jump.
 
 ## Score
 
@@ -38,6 +43,7 @@ The score is the point of the game, so all of it lives in `js/sim/ScoreKeeper.js
   shells and cherry bombs pays SWAT points.
 - **Mission tally**: accuracy, time under par, grandkids freed (3 per mission),
   all three gold teeth (hidden in crates, on high balconies), flawless.
+  Each mission also hides an extra life in a crate up on a balcony.
 - **Bosses** pay fixed points plus a speed bonus. Lives left after the last
   boss pay a bonus. An extra life every 200,000 points.
 
@@ -50,7 +56,7 @@ simulation knows nothing about the rest.
 |---|---|---|
 | `js/sim/` | Player, enemies, bosses, shots, combat, score, missions | No browser, no clock, no `Math.random`, no engine trigonometry: deterministic |
 | `js/sim/enemies/`, `js/sim/bosses/` | One class per enemy, behaviour only | Stats in `config/Enemies.js`, class in `enemies/registry.js` |
-| `js/sim/levels/` | The three missions as data | Built with the helpers in `build.js` |
+| `js/sim/levels/` | The four missions as data | Built with the helpers in `build.js`; the train's cars with `train.js` |
 | `js/core/` | Seeded RNG, deterministic math, fixed timestep loop, pool | No game knowledge |
 | `js/render/` | Renderer, HUD, screens, effects, sprite bank, pixel font | Reads the simulation, never changes it |
 | `js/render/art/` | Every sprite and background, painted in code at load | Hard pixels and a dark outline, no glow |
@@ -92,7 +98,7 @@ so everyone faces the same run between two leaderboard resets.
 ## Art
 
 Everything is pixel art painted by code into a sprite bank at load
-(`render/art/buildArt.js`, about 570 frames in a few 1024 px atlases). Nonna is
+(`render/art/buildArt.js`, about 600 frames in a few 1024 px atlases). Nonna is
 drawn in two halves, legs and upper body, so every aim works with every leg
 pose. Each frame is stored as drawn, mirrored and as a white hit flash, so
 drawing never needs transforms. The game renders at 384x216 and is scaled with
@@ -111,7 +117,8 @@ npm run cover            # draws tools/cover.html into thumbnail.png
 
 `tools/shots.js` serves this folder (and `/sdk`), opens a page in headless
 Chrome and saves screenshots. With `index.html?autoplay&mission=1&skip=900` the
-demo pilot plays a real run, fast-forwarded by `skip` ticks.
+demo pilot plays a real run, fast-forwarded by `skip` ticks (`mission` counts
+from 0: `mission=2` is the train).
 `tools/sheet.html?filter=grunt` and `tools/pose.html` show the sprites large.
 The webp preview is made from the png:
 `python -c "from PIL import Image; Image.open('thumbnail.png').resize((640,360)).save('thumbnail_preview.webp', quality=88)"`.

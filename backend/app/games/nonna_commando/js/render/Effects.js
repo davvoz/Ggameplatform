@@ -71,6 +71,8 @@ export class Effects {
     shakeTicks = 0;
     flash = 0;
     flashColor = C.white;
+    /** frames left of the blink on the heart she just lost (the screen also flashes for other reasons) */
+    heartLost = 0;
     /** banner text across the screen */
     banner = '';
     bannerAge = 0;
@@ -90,6 +92,7 @@ export class Effects {
         this.markers.clear();
         this.shake = 0;
         this.flash = 0;
+        this.heartLost = 0;
         this.banner = '';
         this.bossCard = '';
         this.goAge = 999;
@@ -132,11 +135,13 @@ export class Effects {
                 return;
             case Ev.PLAYER_HURT:
                 this.flash = 6;
+                this.heartLost = 6;
                 this.flashColor = C.bandana;
                 this.addShake(3, 10);
                 return;
             case Ev.PLAYER_DIE:
                 this.flash = 10;
+                this.heartLost = 10;
                 this.flashColor = C.bandana;
                 this.addShake(5, 20);
                 this.text('MANNAGGIA!', e.x, e.y - 30, C.white, true, 90);
@@ -396,6 +401,7 @@ export class Effects {
         if (this.shakeTicks > 0) this.shakeTicks--;
         else this.shake *= 0.8;
         if (this.flash > 0) this.flash--;
+        this.heartLost = Math.max(0, this.heartLost - 1);
         this.bannerAge++;
         this.bossCardAge++;
         this.goAge++;

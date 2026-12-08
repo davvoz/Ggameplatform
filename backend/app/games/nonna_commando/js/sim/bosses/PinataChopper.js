@@ -2,6 +2,9 @@ import { approach } from '../../core/MathX.js';
 import { Ev } from '../Events.js';
 import { Boss } from './Boss.js';
 
+/** The steepest the gun swings down: dy/dx, about 50 degrees. */
+const GUN_SLOPE = 1.2;
+
 /**
  * A helicopter dressed as a donkey pinata. Sweeps the ground with its gun,
  * carpets the arena with candy bombs and drops balloon troopers. When it
@@ -39,6 +42,8 @@ export class PinataChopper extends Boss {
     /**
      * Bursts of three shots aimed where Nonna is when the gun flashes. Aimed
      * fire from above is dodged by moving: standing still is what gets you hit.
+     * The gun only swings forward and down to about 50 degrees, so right under
+     * the belly is its blind spot: the place to shoot it from.
      */
     sweep(world) {
         this.facePlayerLoose(world);
@@ -53,7 +58,7 @@ export class PinataChopper extends Boss {
         if (k >= 10 && (k - 10) % every < 9 && (k - 10) % 4 === 0 && Math.floor((k - 10) / every) < bursts) {
             const mx = this.x + this.facing * 26;
             const my = this.y + 8;
-            const [dx, dy] = this.aimAtPlayer(world, mx, my, 4);
+            const [dx, dy] = this.#gunAim(world, mx, my);
             const spread = (((k - 10) % every) / 4 - 1) * 0.09;
             this.shoot(world, 'eBullet', mx, my, (dx - dy * spread) * 2.2, (dy + dx * spread) * 2.2);
         }
@@ -104,6 +109,14 @@ export class PinataChopper extends Boss {
         this.say(world, 'I AM CRACKING!', 70);
         world.events.emit(Ev.EXPLODE, this.x, this.y, 30, 0, 'confetti');
         for (let i = 0; i < 4; i++) world.dropPickup('candy', this.x - 30 + i * 20, this.y + 10);
+    }
+
+    /** Aimed at Nonna, but never backwards nor steeper than the gun swings. */
+    #gunAim(world, mx, my) {
+        const [dx, dy] = this.aimAtPlayer(world, mx, my, GUN_SLOPE);
+        if (dx * this.facing > 0) return [dx, dy];
+        const len = Math.sqrt(1 + GUN_SLOPE * GUN_SLOPE);
+        return [this.facing / len, GUN_SLOPE / len];
     }
 
     #glide(tx, ty, speed) {

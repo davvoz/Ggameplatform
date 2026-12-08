@@ -102,6 +102,10 @@ async function boot() {
 
     // automated checks: ?autoplay&mission=1 lets the demo pilot play a real run
     const query = new URLSearchParams(location.search);
+    // local playtests (never on the real site): ?from=2 starts the runs at the third mission, ?god keeps the lives up
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    if (local && query.has('from')) game.startFrom(Number(query.get('from')));
+    if (local && query.has('god')) game.endlessLives();
     if (query.has('autoplay')) game.autoplay(Number(query.get('mission') ?? 0), Number(query.get('seed') ?? 0), Number(query.get('skip') ?? 0));
     globalThis.__nonna = { game, controls, renderer };
 }

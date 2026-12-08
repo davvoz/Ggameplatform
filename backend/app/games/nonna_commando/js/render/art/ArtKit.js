@@ -97,3 +97,19 @@ export function hash2(x, y, seed = 0) {
     h = Math.imul(h ^ (h >>> 13), 1103515245);
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
+
+/** Dithered vertical gradient through a list of colours. */
+export function bands(pc, colors, y0, y1) {
+    const n = colors.length - 1;
+    for (let y = y0; y < y1; y++) {
+        const t = ((y - y0) / (y1 - y0)) * n;
+        const i = Math.min(n - 1, Math.floor(t));
+        const f = t - i;
+        for (let x = 0; x < pc.w; x++) {
+            // ordered dither in the middle of each band
+            const threshold = ((x % 4) * 4 + (y % 4)) / 16;
+            pc.data[y * pc.w + x] = 0;
+            pc.px(x, y, f > threshold ? colors[i + 1] : colors[i]);
+        }
+    }
+}

@@ -1,9 +1,10 @@
 import { C, PARTY } from '../../config/Palette.js';
 import { PixelCanvas } from '../PixelCanvas.js';
-import { hash2 } from './ArtKit.js';
+import { bands, hash2 } from './ArtKit.js';
+import { TrainPainter, trainFar, trainMid, trainSky } from './TrainArt.js';
 
 /**
- * The three places, painted at load. Each theme gives:
+ * The places, painted at load (the train lives in TrainArt). Each theme gives:
  *  sky   a 384x216 picture that never moves
  *  far   a strip that scrolls at 0.12 of the camera
  *  mid   a strip that scrolls at 0.4
@@ -18,22 +19,6 @@ export const SKY_W = 384;
 export const SKY_H = 216;
 const FAR_W = 768;
 const MID_W = 1024;
-
-/** Dithered vertical gradient through a list of colours. */
-function bands(pc, colors, y0, y1) {
-    const n = colors.length - 1;
-    for (let y = y0; y < y1; y++) {
-        const t = ((y - y0) / (y1 - y0)) * n;
-        const i = Math.min(n - 1, Math.floor(t));
-        const f = t - i;
-        for (let x = 0; x < pc.w; x++) {
-            // ordered dither in the middle of each band
-            const threshold = ((x % 4) * 4 + (y % 4)) / 16;
-            pc.data[y * pc.w + x] = 0;
-            pc.px(x, y, f > threshold ? colors[i + 1] : colors[i]);
-        }
-    }
-}
 
 // ================================================================ TOWN
 
@@ -243,11 +228,14 @@ export class StreetPainter {
     #terrain;
     #level;
     #blocks = [];
+    /** @type {TrainPainter | null} */
+    #train = null;
 
     constructor(theme, level, terrain) {
         this.#theme = theme;
         this.#level = level;
         this.#terrain = terrain;
+        if (level.cars) this.#train = new TrainPainter(level, terrain);
         let x = -40;
         let i = 0;
         while (x < level.length + 400) {
@@ -260,6 +248,10 @@ export class StreetPainter {
 
     /** @param {PixelCanvas} pc  @param {number} x0 world x of the chunk */
     paint(pc, x0) {
+        if (this.#train) {
+            this.#train.paint(pc, x0);
+            return;
+        }
         const x1 = x0 + pc.w;
         for (const b of this.#blocks) {
             if (b.x + b.w < x0 - 8 || b.x > x1 + 8) continue;
@@ -539,6 +531,7 @@ const THEMES = {
     town: { sky: townSky, far: townFar, mid: townMid },
     harbor: { sky: harborSky, far: harborFar, mid: harborMid },
     palace: { sky: palaceSky, far: palaceFar, mid: palaceMid },
+    train: { sky: trainSky, far: trainFar, mid: trainMid },
 };
 
 /** @returns {{sky: PixelCanvas, far: PixelCanvas, mid: PixelCanvas}} */

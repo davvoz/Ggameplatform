@@ -8,60 +8,81 @@ import { HIP, HIP_CROUCH, RUN_BOB, RUN_FRAMES } from './art/NonnaArt.js';
 
 const HUMANOIDS = new Set(['grunt', 'grenadier', 'shield', 'sniper', 'guard', 'bazooka', 'balloon', 'clown']);
 
+/** sprites drawn facing left, so they flip when the actor faces right */
+const FACES_LEFT = new Set(['gull']);
+/** sprites never mirrored */
+const NEVER_FLIP = new Set(['bridge', 'loco']);
+
 /** @returns {{name: string, flip: boolean}} */
 export function enemySprite(e) {
     const t = e.age;
-    const flip = e.facing < 0;
+    let flip = e.facing < 0;
+    if (FACES_LEFT.has(e.type)) flip = e.facing > 0;
+    if (NEVER_FLIP.has(e.type)) flip = false;
     if (HUMANOIDS.has(e.type)) return { name: humanoid(e, t), flip };
-    switch (e.type) {
-        case 'drone':
-            if (e.dead) return { name: 'drone_3', flip };
-            return { name: e.anim === 'lock' ? 'drone_2' : e.anim === 'dive' ? 'drone_3' : `drone_${(t >> 1) & 1}`, flip };
-        case 'gull':
-            // drawn facing left
-            return { name: e.anim === 'swoop' || e.dead ? 'gull_swoop' : `gull_${(t >> 2) & 3}`, flip: e.facing > 0 };
-        case 'mortar':
-            if (e.dead) return { name: 'grunt_dead0', flip };
-            return { name: `mortar_${e.anim === 'load' ? 'load' : e.anim === 'recoil' ? 'recoil' : 'idle'}`, flip };
-        case 'panzerpig': {
-            const a = e.anim;
-            if (a === 'drive' || a === 'idle' || e.dead) return { name: `panzerpig_drive${(t >> 2) & 1}`, flip };
-            if (a === 'charge') return { name: (t >> 1) & 1 ? 'panzerpig_charge' : 'panzerpig_drive1', flip };
-            return { name: `panzerpig_${a}`, flip };
-        }
-        case 'torta': {
-            const a = e.anim;
-            const base = `torta${Math.max(1, e.tiers)}_`;
-            if (a === 'walk' || a === 'idle') return { name: `${base}walk${(t >> 3) & 3}`, flip };
-            if (a === 'run') return { name: `${base}run${(t >> 2) & 1}`, flip };
-            return { name: base + a, flip };
-        }
-        case 'gelato': {
-            const a = e.anim;
-            if (a === 'drive' || a === 'idle') return { name: `gelato_drive${(t >> 2) & 1}`, flip };
-            return { name: `gelato_${a}`, flip };
-        }
-        case 'pinata': {
-            const kind = e.anim === 'gun' ? 'gun' : e.anim === 'hatch' ? 'hatch' : 'fly';
-            return { name: `pinata${e.phase > 0 ? 1 : 0}_${kind}${t % 3}`, flip };
-        }
-        case 'baffone': {
-            const a = e.anim;
-            if (a === 'walk') return { name: `baffone_walk${(t >> 3) & 3}`, flip };
-            if (a === 'spin') return { name: `baffone_spin${(t >> 1) & 1}`, flip };
-            if (a === 'gatling') return { name: `baffone_gatling${(t >> 1) & 1}`, flip };
-            return { name: `baffone_${a === 'idle' || !a ? 'idle' : a}`, flip };
-        }
-        case 'throne': {
-            const a = e.anim;
-            if (e.phase >= 2) return { name: `supremo_${a === 'jetCharge' ? 'jetCharge' : 'jet'}${(t >> 1) & 1}`, flip };
-            if (a === 'walk') return { name: `throne_walk${(t >> 3) & 3}`, flip };
-            return { name: `throne_${a || 'idle'}`, flip };
-        }
-        default:
-            return { name: '', flip };
-    }
+    const name = ENEMY_FRAMES[e.type]?.(e, t) ?? '';
+    return { name, flip };
 }
+
+/** One sprite-name picker per non-humanoid enemy type: (enemy, age) => frame name. */
+const ENEMY_FRAMES = {
+    drone(e, t) {
+        if (e.dead || e.anim === 'dive') return 'drone_3';
+        if (e.anim === 'lock') return 'drone_2';
+        return `drone_${(t >> 1) & 1}`;
+    },
+    gull: (e, t) => (e.anim === 'swoop' || e.dead ? 'gull_swoop' : `gull_${(t >> 2) & 3}`),
+    mortar(e) {
+        if (e.dead) return 'grunt_dead0';
+        return e.anim === 'load' || e.anim === 'recoil' ? `mortar_${e.anim}` : 'mortar_idle';
+    },
+    panzerpig(e, t) {
+        const a = e.anim;
+        if (a === 'drive' || a === 'idle' || e.dead) return `panzerpig_drive${(t >> 2) & 1}`;
+        if (a === 'charge') return (t >> 1) & 1 ? 'panzerpig_charge' : 'panzerpig_drive1';
+        return `panzerpig_${a}`;
+    },
+    torta(e, t) {
+        const a = e.anim;
+        const base = `torta${Math.max(1, e.tiers)}_`;
+        if (a === 'walk' || a === 'idle') return `${base}walk${(t >> 3) & 3}`;
+        if (a === 'run') return `${base}run${(t >> 2) & 1}`;
+        return base + a;
+    },
+    bridge: () => 'bridge',
+    conductor(e, t) {
+        if (e.anim === 'walk') return `conductor_walk${(t >> 3) & 3}`;
+        return `conductor_${e.anim || 'idle'}`;
+    },
+    loco(e, t) {
+        const base = `loco${e.phase > 0 ? 1 : 0}_`;
+        const a = e.anim;
+        // the wheels keep turning: the train never stops
+        if (a === 'idle' || !a) return `${base}idle${(t >> 2) & 1}`;
+        if (a === 'brake') return `${base}brake${(t >> 1) & 1}`;
+        return base + a;
+    },
+    gelato(e, t) {
+        if (e.anim === 'drive' || e.anim === 'idle') return `gelato_drive${(t >> 2) & 1}`;
+        return `gelato_${e.anim}`;
+    },
+    pinata(e, t) {
+        const kind = e.anim === 'gun' || e.anim === 'hatch' ? e.anim : 'fly';
+        return `pinata${e.phase > 0 ? 1 : 0}_${kind}${t % 3}`;
+    },
+    baffone(e, t) {
+        const a = e.anim;
+        if (a === 'walk') return `baffone_walk${(t >> 3) & 3}`;
+        if (a === 'spin' || a === 'gatling') return `baffone_${a}${(t >> 1) & 1}`;
+        return `baffone_${a || 'idle'}`;
+    },
+    throne(e, t) {
+        const a = e.anim;
+        if (e.phase >= 2) return `supremo_${a === 'jetCharge' ? 'jetCharge' : 'jet'}${(t >> 1) & 1}`;
+        if (a === 'walk') return `throne_walk${(t >> 3) & 3}`;
+        return `throne_${a || 'idle'}`;
+    },
+};
 
 function humanoid(e, t) {
     let type = e.type;

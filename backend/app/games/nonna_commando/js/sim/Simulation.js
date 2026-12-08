@@ -1,4 +1,3 @@
-import { PlayerTuning } from '../config/Tuning.js';
 import { Rng } from '../core/Rng.js';
 import { Btn, ButtonState } from './Buttons.js';
 import { EventQueue, Ev } from './Events.js';
@@ -164,7 +163,7 @@ export class Simulation {
         this.world.update(this.#idle);
         if (this.#skip(CLEAR_MIN_TICKS, CLEAR_MAX_TICKS)) {
             this.missionIndex++;
-            this.player.heal(PlayerTuning.maxHearts);
+            this.player.refill();
             this.#startMission();
         }
     }

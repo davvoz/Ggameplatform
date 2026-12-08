@@ -63,6 +63,24 @@ const PALACE = {
     drums: 'k.s.k.s.k.s.ssss',
 };
 
+/** A galop for the train: the drums are the wheels on the rail joints. */
+const TRAIN = {
+    step: 0.105,
+    lead: [
+        74, _, 78, _, 81, _, 78, _, 79, _, 76, _, 74, _, 73, _,
+        74, _, 78, _, 81, _, 86, _, 85, _, 83, _, 81, _, _, _,
+        79, _, 83, _, 86, _, 83, _, 81, _, 78, _, 76, _, 78, _,
+        79, _, 76, _, 73, _, 76, _, 74, _, _, _, 69, _, 0, 0,
+    ],
+    bass: [
+        50, 0, 57, 0, 50, 0, 57, 0, 52, 0, 57, 0, 45, 0, 57, 0,
+        50, 0, 57, 0, 50, 0, 57, 0, 45, 0, 52, 0, 45, 0, 52, 0,
+        43, 0, 50, 0, 43, 0, 50, 0, 47, 0, 54, 0, 47, 0, 54, 0,
+        45, 0, 52, 0, 45, 0, 52, 0, 50, 0, 57, 0, 45, 0, 49, 0,
+    ],
+    drums: 'k.hhs.hhk.hhs.hs',
+};
+
 /** Fast and driving, for every boss. */
 const BOSS = {
     step: 0.095,
@@ -111,7 +129,7 @@ const JINGLE = {
 /** Title: the town tune, slower and grander. */
 const TITLE = { ...TOWN, step: 0.16, drums: 'k..s..' };
 
-const SONGS = { town: TOWN, harbor: HARBOR, palace: PALACE, boss: BOSS, final: FINAL, jingle: JINGLE, title: TITLE };
+const SONGS = { town: TOWN, harbor: HARBOR, train: TRAIN, palace: PALACE, boss: BOSS, final: FINAL, jingle: JINGLE, title: TITLE };
 
 const LOOKAHEAD = 0.15;
 

@@ -1,5 +1,7 @@
 import { Baffone } from '../bosses/Baffone.js';
+import { Conductor } from '../bosses/Conductor.js';
 import { GelatoVan } from '../bosses/GelatoVan.js';
+import { Locomotive } from '../bosses/Locomotive.js';
 import { Panzerpig } from '../bosses/Panzerpig.js';
 import { PinataChopper } from '../bosses/PinataChopper.js';
 import { ThroneMech } from '../bosses/ThroneMech.js';
@@ -12,6 +14,7 @@ import { Grenadier } from './Grenadier.js';
 import { Grunt } from './Grunt.js';
 import { Guard } from './Guard.js';
 import { Gull } from './Gull.js';
+import { LowBridge } from './LowBridge.js';
 import { Mortar } from './Mortar.js';
 import { ShieldGrunt } from './ShieldGrunt.js';
 import { Sniper } from './Sniper.js';
@@ -31,10 +34,13 @@ const CLASSES = {
     turret: Turret,
     sniper: Sniper,
     guard: Guard,
+    bridge: LowBridge,
     panzerpig: Panzerpig,
     torta: Torta,
     gelato: GelatoVan,
     pinata: PinataChopper,
+    conductor: Conductor,
+    loco: Locomotive,
     baffone: Baffone,
     throne: ThroneMech,
 };

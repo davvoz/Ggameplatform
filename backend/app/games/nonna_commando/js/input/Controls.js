@@ -5,7 +5,7 @@ import { Btn } from '../sim/Buttons.js';
  * reads once per tick. Menus use `consume()` for single presses.
  *
  * Keyboard: arrows or WASD move and aim (up aims up, down crouches or aims
- * down in the air), Z or J fire, X, K or Space jump, C or L throw a meatball,
+ * down in the air, either one with left or right aims on the diagonal), Z or J fire, X, K or Space jump, C or L throw a meatball,
  * P or Esc pause.
  */
 const KEYS = {
@@ -77,6 +77,7 @@ export class Controls {
     release() {
         this.#keys = 0;
         this.#touch = 0;
+        this.#padBits = 0;
     }
 
     /** The touch pad was reset: nothing held, no change of device. */
@@ -84,9 +85,17 @@ export class Controls {
         this.#touch = 0;
     }
 
-    /** The buttons held right now. */
+    /**
+     * Reads the gamepads, once per tick in every state: menus need their
+     * presses too, not only the fight.
+     */
+    poll() {
+        this.#padBits = this.#pad();
+    }
+
+    /** The buttons held right now (gamepads as of the last poll). */
     bits() {
-        return this.#keys | this.#touch | this.#pad();
+        return this.#keys | this.#touch | this.#padBits;
     }
 
     /** True once per press of a menu action. */
@@ -101,6 +110,7 @@ export class Controls {
     }
 
     #padPrev = 0;
+    #padBits = 0;
 
     #pad() {
         const pads = globalThis.navigator?.getGamepads?.() ?? [];

@@ -1,5 +1,6 @@
 import { C } from '../config/Palette.js';
 import { View } from '../config/Tuning.js';
+import { Missions } from '../sim/levels/Missions.js';
 import { HIP } from './art/NonnaArt.js';
 
 const W = View.width;
@@ -124,7 +125,7 @@ export class Screens {
         else font.draw(ctx, `BEST ${best}`, CX, 76, { align: 'center', color: C.gold });
 
         const stats = [
-            ['MISSIONS', `${report.missionsCleared}/3`],
+            ['MISSIONS', `${report.missionsCleared}/${Missions.length}`],
             ['KILLS', String(report.kills)],
             ['GRANDKIDS', String(report.rescues)],
             ['GOLD TEETH', String(report.teeth)],
@@ -135,9 +136,10 @@ export class Screens {
             font.draw(ctx, label, CX - 70, y, { color: C.white });
             font.draw(ctx, value, CX + 70, y, { align: 'right', color: C.cyan });
         });
-        if (rank) font.draw(ctx, `#${rank} THIS WEEK`, CX, 162, { align: 'center', scale: 2, color: C.yellow });
+        if (rank) font.draw(ctx, `#${rank} THIS WEEK`, CX, 156, { align: 'center', scale: 2, color: C.yellow });
+        // kept clear of the bottom centre, where the platform puts its share button
         if (age > 70 && (frame >> 4) & 1) {
-            font.draw(ctx, device === 'touch' ? 'TAP TO PLAY AGAIN' : 'PRESS FIRE TO PLAY AGAIN', CX, H - 18, { align: 'center', color: C.white });
+            font.draw(ctx, device === 'touch' ? 'TAP TO PLAY AGAIN' : 'PRESS FIRE TO PLAY AGAIN', CX, 178, { align: 'center', color: C.white });
         }
     }
 

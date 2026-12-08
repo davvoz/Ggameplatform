@@ -1,85 +1,112 @@
 import { edge, fromSky, hostage, lengthFor, party, pickup, platform, prop, spawn } from './build.js';
+import { DECK, ROOF, train } from './train.js';
 
 /**
- * MISSION 3: PALAZZO SUPREMO
- * The palace on the night of the party: marble, gold, portraits of one man.
- * Guards with fan-shot muskets, a ballroom full of clowns, a gate to blow open,
- * Capitano Baffone, and the birthday boy himself.
+ * MISSION 3: ESPRESSO EXPRESS
+ * The Supremo's party train, racing through the hills at dawn with the
+ * supplies for the palace. Run along the roofs from the last car to the
+ * engine: duck under the low bridges, climb out of the flat wagons, get past
+ * the ticket inspector, and stop the engine itself.
  */
-const BOSS_AT = 4260;
+const BOSS_AT = 4030;
+
+const TRAIN = train(-40, [
+    ['coach', 360], ['coach', 320], ['flat', 240], ['dining', 330], ['coach', 320], ['flat', 260],
+    ['coach', 330], ['coach', 330], ['flat', 240], ['coach', 320], ['flat', 240], ['mail', 330],
+    ['coach', 300], ['tender', 230], ['loco', 320],
+]);
+
+/** A low bridge rushing at the train: it comes in from far ahead, so there is time to read the warning. */
+const bridge = (at) => spawn('bridge', edge(at, 320), {}, ROOF - 19);
+
+/** A container on a flat wagon, and one stacked on it. */
+const box = (x, w = 48) => platform(x, ROOF, w);
+const stacked = (x, w = 30) => platform(x, ROOF - 26, w);
 
 export const Mission3 = {
     id: 3,
-    name: 'PALAZZO SUPREMO',
-    theme: 'palace',
-    music: 'palace',
-    bossMusic: 'final',
-    difficulty: 1.25,
-    parSeconds: 380,
+    name: 'ESPRESSO EXPRESS',
+    theme: 'train',
+    music: 'train',
+    bossMusic: 'boss',
+    difficulty: 1.18,
+    parSeconds: 340,
     length: lengthFor(BOSS_AT),
-    ground: [[0, 184], [2500, 184], [2600, 172], [3000, 172], [3100, 184], [5000, 184]],
+    /** scenery speed, in pixels per frame */
+    rush: 5,
+    cars: TRAIN.cars,
+    ground: TRAIN.ground,
+    walls: TRAIN.walls,
     platforms: [
-        platform(560, 136, 70),
-        platform(1000, 140, 60), platform(1210, 140, 60),
-        platform(1560, 118, 50),
-        platform(2700, 112, 70), platform(2900, 112, 70),
-        platform(3400, 140, 56), platform(3560, 116, 44),
+        platform(380, ROOF - 22, 40),
+        box(700), stacked(712), box(830, 44),
+        platform(1010, ROOF - 22, 44),
+        box(1620, 50), box(1760), stacked(1772, 32),
+        box(2580), box(2700, 52),
+        box(3160), stacked(3172), box(3290),
+        platform(3480, ROOF - 22, 44),
     ],
     props: [
-        prop('cutout', 260), prop('cake', 330, 'cannolo'),
-        prop('crate', 820, 'tooth'),
-        prop('barrel', 1340), prop('barrel', 1360),
-        prop('gate', 1500),
-        prop('cutout', 1700), prop('cutout', 1760),
-        prop('speaker', 2380),
-        prop('cutout', 2800, 'tooth'),
-        prop('barrel', 3200), prop('barrel', 3220),
+        prop('crate', 250, 'cannolo'),
+        prop('crate', 398, 'tooth', ROOF - 22),
+        prop('barrel', 560), prop('barrel', 580),
+        prop('crate', 726, 'tooth', ROOF - 26),
+        prop('speaker', 1150),
+        prop('barrel', 1680, '', DECK),
+        prop('crate', 1788, 'life', ROOF - 26),
+        prop('barrel', 2650, '', DECK), prop('barrel', 2670, '', DECK),
+        prop('crate', 3600, 'tooth'),
         prop('cake', 3900, 'lasagna'),
     ],
-    hostages: [hostage(700, 'shotgun'), hostage(1900, 'heavy'), hostage(3300, 'fireworks')],
-    pickups: [pickup('tooth', 3580, 116), pickup('espresso', 1650)],
+    hostages: [hostage(500, 'heavy'), hostage(1700, 'bombs'), hostage(2950, 'shotgun')],
+    pickups: [pickup('espresso', 1030, ROOF - 22), pickup('bombs', 2775, DECK)],
     enemies: [
-        party('grunt', 420), party('guard', 470),
-        spawn('sniper', 590, {}, 136),
-        spawn('turret', 1580, {}, 118),
-        spawn('guard', 1440),
-        spawn('sniper', 2720, {}, 112), spawn('sniper', 2940, {}, 112),
-        party('guard', 2560), party('grunt', 2620),
-        spawn('turret', 3620, {}, 184),
+        party('grunt', 430), party('grunt', 455),
+        spawn('sniper', 720, {}, ROOF - 26),
+        spawn('mortar', 895, {}, DECK),
+        spawn('sniper', 1030, {}, ROOF - 22),
+        spawn('turret', 1500),
+        spawn('sniper', 1780, {}, ROOF - 26),
+        spawn('mortar', 2720, {}, ROOF),
+        spawn('turret', 3500, {}, ROOF - 22),
     ],
     script: [
-        { at: 250, spawn: [spawn('grunt', edge(250)), spawn('grunt', edge(250, 30))] },
-        { at: 600, spawn: [spawn('drone', edge(600), {}, 80)] },
+        { at: 120, spawn: [spawn('drone', edge(120), {}, 80)] },
+        { at: 330, banner: 'LOW BRIDGE AHEAD' },
+        { at: 420, spawn: [bridge(420)] },
+        { at: 560, spawn: [spawn('grunt', edge(560)), spawn('grenadier', edge(560, 30))] },
         {
-            at: 900,
+            at: 930,
             arena: {
                 waves: [
-                    [spawn('guard', edge(900)), spawn('grunt', edge(900, 30)), spawn('grunt', edge(900, 50))],
-                    [spawn('clown', edge(900)), spawn('clown', edge(900, 26)), spawn('clown', edge(900, 52)), fromSky('clown', 1060)],
-                    [spawn('guard', edge(900)), spawn('shield', edge(900, 30)), spawn('grenadier', 1230, {}, 140)],
+                    [spawn('grunt', edge(930)), spawn('grunt', edge(930, 26)), spawn('bazooka', edge(930, 54))],
+                    [spawn('drone', edge(930), {}, 80), spawn('drone', edge(930, 40), {}, 60), fromSky('grunt', 1180), fromSky('grunt', 1240, -40)],
+                    [spawn('shield', edge(930)), spawn('clown', edge(930, 30)), spawn('grenadier', edge(930, 56))],
                 ],
             },
         },
-        { at: 1250, banner: 'BLOW THE GATE' },
-        { at: 1600, spawn: [spawn('guard', edge(1600)), spawn('grenadier', edge(1600, 40))] },
-        { at: 1800, spawn: [spawn('balloon', 2000, {}, -10), spawn('balloon', 2080, {}, -40), spawn('drone', edge(1800), {}, 90)] },
-        { at: 2100, boss: spawn('baffone', edge(2100, 40)), bossMusic: 'boss' },
-        { at: 2140, music: 'palace' },
-        { at: 2300, spawn: [spawn('clown', edge(2300)), spawn('clown', edge(2300, 26)), spawn('guard', edge(2300, 50))] },
-        { at: 2650, spawn: [spawn('drone', edge(2650), {}, 70), spawn('drone', edge(2650, 40), {}, 96)] },
-        { at: 2900, spawn: [spawn('shield', edge(2900)), spawn('guard', edge(2900, 34))] },
+        { at: 1350, spawn: [bridge(1350)] },
+        { at: 1420, spawn: [spawn('balloon', 1620, {}, -10), spawn('balloon', 1700, {}, -44)] },
+        { at: 1600, spawn: [spawn('bazooka', edge(1600)), spawn('grunt', edge(1600, 30))] },
+        { at: 1800, banner: 'TICKETS, PLEASE' },
+        { at: 1990, boss: spawn('conductor', edge(1990, 40)), bossMusic: 'boss' },
+        { at: 2030, music: 'train' },
+        { at: 2200, spawn: [spawn('clown', edge(2200)), spawn('clown', edge(2200, 24)), spawn('grunt', edge(2200, 50))] },
+        { at: 2450, spawn: [bridge(2450), spawn('drone', edge(2450), {}, 70)] },
+        { at: 2700, spawn: [spawn('grenadier', edge(2700)), spawn('shield', edge(2700, 30))] },
         {
-            at: 3250,
+            at: 3100,
             arena: {
                 waves: [
-                    [spawn('drone', edge(3250), {}, 70), spawn('drone', edge(3250, 30), {}, 90), spawn('drone', edge(3250, 60), {}, 60)],
-                    [spawn('guard', edge(3250)), spawn('guard', edge(3250, 34)), spawn('clown', edge(3250, 60)), spawn('clown', edge(3250, 84))],
-                    [spawn('shield', edge(3250)), spawn('shield', edge(3250, 28)), spawn('grenadier', 3420, {}, 140), spawn('grenadier', edge(3250, 60))],
+                    [spawn('grunt', edge(3100)), spawn('grunt', edge(3100, 30)), spawn('grenadier', edge(3100, 60))],
+                    [spawn('balloon', 3250, {}, -10), spawn('balloon', 3330, {}, -40), spawn('drone', edge(3100), {}, 70), spawn('drone', edge(3100, 40), {}, 96)],
+                    [spawn('bazooka', edge(3100)), spawn('shield', edge(3100, 30)), spawn('clown', edge(3100, 60)), fromSky('grunt', 3300)],
                 ],
             },
         },
-        { at: 3700, spawn: [fromSky('guard', 3950), spawn('grunt', edge(3700)), spawn('grunt', edge(3700, 30))] },
-        { at: 3880, banner: 'THE SUPREMO AWAITS' },
-        { at: BOSS_AT, boss: spawn('throne', edge(BOSS_AT, 50)), final: true, bossMusic: 'final' },
+        { at: 3520, spawn: [bridge(3520), spawn('grunt', edge(3520, 40))] },
+        { at: 3700, spawn: [spawn('clown', edge(3700)), spawn('shield', edge(3700, 30))] },
+        { at: 3850, banner: 'STOP THE ENGINE' },
+        { at: BOSS_AT, boss: spawn('loco', 4350, {}, ROOF), final: true, bossMusic: 'boss' },
     ],
 };

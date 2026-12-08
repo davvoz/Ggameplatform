@@ -2,20 +2,37 @@ import { approach, sinX, cosX } from '../../core/MathX.js';
 import { Ev } from '../Events.js';
 import { Boss } from './Boss.js';
 
-// five-way fan pointing down, literal unit vectors
-const RAIN = [[-0.5, 0.87], [-0.26, 0.97], [0, 1], [0.26, 0.97], [0.5, 0.87]];
+// three-way fan pointing down, wide gaps to stand in; literal unit vectors
+const RAIN = [[-0.5, 0.87], [0, 1], [0.5, 0.87]];
+/** fans of the rain attack */
+const RAIN_VOLLEYS = 3;
 const MECH_H = 104;
 const JET_W = 30;
 const JET_H = 30;
+/** shoulder cannons: volleys in the first phase, ticks a shell is in the air */
+const CANNON_VOLLEYS = 3;
+const CANNON_FLIGHT = 72;
+/** gravity of eShell in Projectiles.js, for the lob */
+const SHELL_GRAVITY = 0.15;
+/** ticks the mech is in the air on a stomp: jump speed 4.4, gravity 0.22 */
+const STOMP_AIR = 40;
+/**
+ * The laser fires after its glow and stays on for less time than Nonna spends
+ * above the low beam in a jump (about 39 ticks), so a jump in time clears it.
+ */
+const LASER_ON = 56;
+const LASER_TICKS = 28;
 
 /**
  * THE SUPREMO, in a golden throne that stands up and walks.
  *
- *  Phase 1, the throne mech: shoulder cannons, clowns from the door, stomps.
+ *  Phase 1, the throne mech: shoulder cannons lobbing shells (their shadows
+ *           show where), clowns from the door, stomps.
  *  Phase 2, the chest opens: a laser at one of two heights (the glow shows
  *           which: low means jump, high means crouch) and shootable missiles.
- *  Phase 3, the mech falls apart and the Supremo flies out on a jetpack
- *           throne, raining gold coins and bullets.
+ *  Phase 3, the mech falls apart (spilling an espresso, one heart) and the
+ *           Supremo flies out on a jetpack throne, raining gold coins and
+ *           bullets; it holds still while it rains.
  */
 export class ThroneMech extends Boss {
     phases = [0.62, 0.26];
@@ -60,20 +77,22 @@ export class ThroneMech extends Boss {
         this.vx = 0;
         this.anim = 'cannons';
         if (this.t === 1) {
-            this.shotsLeft = 3 + this.phase;
+            this.shotsLeft = CANNON_VOLLEYS + this.phase;
             world.events.emit(Ev.TELEGRAPH, this.x - 30, this.y - 86, 0, 0, 'glow');
         }
-        if (this.t >= 30 && this.t % 26 === 4 && this.shotsLeft > 0) {
+        if (this.t >= 30 && this.t % 30 === 0 && this.shotsLeft > 0) {
             this.shotsLeft--;
-            for (const side of [-30, 22]) {
-                const mx = this.x + side;
-                const my = this.y - 88;
-                const [dx, dy] = this.aimAtPlayer(world, mx, my, 3);
-                this.shoot(world, 'eBullet', mx, my, dx * 2.4, dy * 2.4);
-                this.shoot(world, 'eBullet', mx, my, dx * 2.4 - dy * 0.5, dy * 2.4 + dx * 0.5);
-            }
+            this.#volley(world);
         }
         return this.shotsLeft === 0 && this.t > 120;
+    }
+
+    /** The shoulders take turns lobbing a shell where she stands; its shadow shows where: keep moving. */
+    #volley(world) {
+        const side = this.shotsLeft % 2 === 0 ? -30 : 22;
+        const tx = Math.max(this.arenaLeft + 12, Math.min(this.x - 50, world.player.body.x));
+        this.lob(world, 'eShell', this.x + side, this.y - 88, tx, CANNON_FLIGHT, SHELL_GRAVITY);
+        world.events.emit(Ev.TELEGRAPH, tx, world.terrain.groundY(tx), CANNON_FLIGHT, 0, 'shadow');
     }
 
     summon(world) {
@@ -99,13 +118,17 @@ export class ThroneMech extends Boss {
             this.onGround = false;
             this.vx = (Math.max(this.arenaLeft + 70, Math.min(this.arenaRight - 60, world.player.body.x)) - this.x) / 36;
             this.anim = 'jump';
+            // like everything that arcs, it shows where it lands
+            const landX = this.x + this.vx * STOMP_AIR;
+            world.events.emit(Ev.TELEGRAPH, landX, world.terrain.groundY(landX), STOMP_AIR, 0, 'shadow');
             return false;
         }
         if (this.onGround && this.anim === 'jump') {
             this.anim = 'land';
             this.vx = 0;
             this.shockwave(world, this.x, 2.5);
-            this.shockwave(world, this.x, 1.5);
+            // the chest-open mech lands harder: a second, slower wave to time
+            if (this.phase > 0) this.shockwave(world, this.x, 1.5);
         }
         if (this.onGround && this.t > 40) {
             this.anim = 'walk';
@@ -121,13 +144,14 @@ export class ThroneMech extends Boss {
             this.laserLive = false;
             world.events.emit(Ev.TELEGRAPH, this.x - 20, this.y - this.laserY, this.laserY, 0, 'laser');
         }
-        this.anim = this.t < 56 ? 'chargeLaser' : 'laser';
-        this.laserLive = this.t >= 56 && this.t < 96;
+        this.laserLive = this.t >= LASER_ON && this.t < LASER_ON + LASER_TICKS;
+        this.anim = this.laserLive ? 'laser' : 'chargeLaser';
+        if (this.t > LASER_ON + LASER_TICKS) this.anim = 'idle';
         if (this.laserLive) {
             const pb = world.player.body;
             const beamY = this.y - this.laserY;
             if (pb.x < this.x && beamY > pb.y - pb.h && beamY - 3 < pb.y) world.player.hurt(world, 'laser');
-            if (this.t === 56) world.events.emit(Ev.SHAKE, 0, 0, 3, 40);
+            if (this.t === LASER_ON) world.events.emit(Ev.SHAKE, 0, 0, 3, LASER_TICKS);
         }
         return this.t >= 110;
     }
@@ -154,12 +178,15 @@ export class ThroneMech extends Boss {
 
     rain(world) {
         this.anim = this.t < 24 ? 'jetCharge' : 'jet';
-        this.#hover(world, 0.6);
+        // it holds still while it rains, so the gaps between the bullets stay put
+        this.vx = approach(this.vx, 0, 0.1);
+        this.vy = approach(this.vy, 0, 0.1);
+        this.facing = world.player.body.x < this.x ? -1 : 1;
         if (this.t === 1) world.events.emit(Ev.TELEGRAPH, this.x, this.y + 4, 0, 0, 'glow');
-        if (this.t >= 24 && this.t % 22 === 2 && this.t < 24 + 22 * 4) {
+        if (this.t >= 24 && this.t % 22 === 2 && this.t < 24 + 22 * RAIN_VOLLEYS) {
             for (const [dx, dy] of RAIN) this.shoot(world, 'eBullet', this.x, this.y + 2, dx * 2.1, dy * 2.1);
         }
-        return this.t > 24 + 22 * 4 + 10;
+        return this.t > 24 + 22 * RAIN_VOLLEYS + 10;
     }
 
     swoop(world) {
@@ -203,6 +230,8 @@ export class ThroneMech extends Boss {
         } else if (phase === 2) {
             world.events.emit(Ev.EXPLODE, this.x, this.y - 50, 50, 0, 'big');
             world.events.emit(Ev.PROP_BREAK, this.x, this.y - 50, 0, 0, 'mech');
+            // the wreck spills an espresso: a heart for the last stretch
+            world.dropPickup('espresso', this.x - 20, this.y - 40);
             this.say(world, 'PLAN B! JETPACK!', 80);
             this.flying = true;
             this.w = JET_W;

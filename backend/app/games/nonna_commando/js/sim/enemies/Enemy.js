@@ -3,6 +3,9 @@ import { View } from '../../config/Tuning.js';
 import { Body, moveBody } from '../Body.js';
 import { Ev } from '../Events.js';
 
+/** upward speed of a hop over a low wall: about 40 pixels high */
+const HOP = 4.4;
+
 /**
  * Base of every enemy. Handles waking up when the camera reaches it, the hit
  * flash, burning, dying (a short flight with confetti, it's a party after all)
@@ -146,6 +149,12 @@ export class Enemy extends Body {
         }
         const wasGround = this.onGround;
         moveBody(this, world.terrain, world.blockers);
+        // a low wall that can be climbed (the end of a car) is hopped over
+        if (this.blockedBy?.climb && this.onGround) {
+            this.vy = -HOP;
+            this.onGround = false;
+            this.platform = null;
+        }
         if (this.onGround) this.juggled = false;
         if (!wasGround && this.onGround) this.onLand(world);
     }

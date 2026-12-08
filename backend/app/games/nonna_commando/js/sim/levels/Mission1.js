@@ -33,6 +33,7 @@ export const Mission1 = {
         prop('speaker', 2300),
         prop('barrel', 2465), prop('barrel', 2545),
         prop('cutout', 2700),
+        prop('crate', 2600, 'life', 138),
         prop('crate', 3010, 'fireworks'),
         prop('crate', 3420, 'tooth'),
         prop('cake', 3720, 'lasagna'),
@@ -74,7 +75,7 @@ export const Mission1 = {
             at: 3100,
             arena: {
                 waves: [
-                    [spawn('grenadier', 3170, {}, 150), spawn('grunt', edge(3100)), spawn('grunt', edge(3100, 30))],
+                    [fromSky('grenadier', 3170), spawn('grunt', edge(3100)), spawn('grunt', edge(3100, 30))],
                     [spawn('balloon', 3300, {}, -10), spawn('balloon', 3380, {}, -36), spawn('balloon', 3440, {}, -10), spawn('grunt', edge(3100))],
                     [spawn('clown', edge(3100)), spawn('clown', edge(3100, 30)), spawn('clown', edge(3100, 60)),
                         spawn('shield', edge(3100, 90)), spawn('grenadier', edge(3100, 40))],

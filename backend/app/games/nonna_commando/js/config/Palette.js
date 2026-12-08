@@ -66,6 +66,16 @@ export const C = Object.freeze({
     crimson: '#a3202f', crimsonShade: '#6e1220', crimsonLight: '#d0404e',
     palaceWall: '#5b2a4a', palaceWallShade: '#421d36', palaceWallLight: '#7a3c62',
     checkA: '#e9dfcf', checkB: '#3c2a3c',
+
+    // the train at dawn
+    dawn0: '#2c2f5e', dawn1: '#4f4a7e', dawn2: '#8e6a93', dawn3: '#d98d8c', dawn4: '#f5c08f', dawn5: '#fde3b0',
+    peak: '#5a5c88', peakShade: '#46476f', snow: '#c9cbe6',
+    hill: '#5e6b5a', hillShade: '#48543f', hillFar: '#7a7f86',
+    field: '#7d8a4f', fieldShade: '#626e3c', cypress: '#2f4632',
+    coach: '#5b2f73', coachShade: '#3f1f52', coachLight: '#7d4a97',
+    roof: '#8a8f99', roofShade: '#646a75', roofLight: '#b6bbc4',
+    pane: '#f1c98f', paneDark: '#3a2b46',
+    rail: '#9aa0a8', ballast: '#4a4148', sleeper: '#3a2a24',
 });
 
 /** Confetti, balloons and party favours cycle through these. */

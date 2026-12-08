@@ -1,4 +1,5 @@
 import { Simulation } from '../sim/Simulation.js';
+import { Missions } from '../sim/levels/Missions.js';
 import { DemoPilot } from './DemoPilot.js';
 
 const DEMO_TICKS = 60 * 45;
@@ -33,6 +34,10 @@ export class Game {
     #frame = 0;
     /** a pilot that plays instead of the player: automated screenshots */
     #autopilot = null;
+    /** mission index the runs start from: 0 except when testing locally */
+    #firstMission = 0;
+    /** local playtests: lives never run out */
+    #endless = false;
 
     /** @param {GameParts} parts */
     constructor(parts) {
@@ -52,6 +57,16 @@ export class Game {
             this.#p.renderer.handle(this.#sim.events);
             this.#p.renderer.tick();
         }
+    }
+
+    /** Runs started from the title begin at this mission (local playtests of one mission). */
+    startFrom(mission) {
+        this.#firstMission = Math.min(Math.max(0, Math.trunc(mission) || 0), Missions.length - 1);
+    }
+
+    /** Local playtests that must reach the end: lives never drop below two. */
+    endlessLives() {
+        this.#endless = true;
     }
 
     open() {
@@ -81,10 +96,11 @@ export class Game {
     /** One fixed tick. */
     tick() {
         const { controls } = this.#p;
+        controls.poll();
         switch (this.state) {
             case 'title':
                 this.#tickDemo();
-                if (controls.consume('start')) this.#startRun();
+                if (controls.consume('start')) this.#startRun(this.#firstMission);
                 controls.consume('pause');
                 break;
             case 'play':
@@ -98,7 +114,7 @@ export class Game {
                 break;
             case 'results':
                 this.#resultsAge++;
-                if (this.#resultsAge > 70 && controls.consume('start')) this.#startRun();
+                if (this.#resultsAge > 70 && controls.consume('start')) this.#startRun(this.#firstMission);
                 controls.consume('pause');
                 break;
             default:
@@ -188,6 +204,7 @@ export class Game {
         const { audio, controls, renderer } = this.#p;
         const sim = this.#sim;
         sim.step(this.#autopilot ? this.#autopilot.buttons(sim) : controls.bits());
+        if (this.#endless) sim.player.lives = Math.max(sim.player.lives, 2);
         renderer.handle(sim.events);
         audio.handle(sim.events);
         renderer.tick();

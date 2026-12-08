@@ -1,8 +1,18 @@
 {
-  "version": "5.27.1",
-  "timestamp": "2026-11-30T16:35:22.193Z",
-  "buildNumber": 647,
+  "version": "5.27.2",
+  "timestamp": "2026-12-08T01:53:57.372Z",
+  "buildNumber": 648,
   "changelog": [
+    {
+      "version": "5.27.2",
+      "date": "2026-12-08",
+      "type": "patch",
+      "changes": [
+        "fix: [Pings] give the keyboard back to the game after the share button",
+        "fix: [NC] runaway train mission, a final boss you can beat, gamepad menus",
+        "🔖 Bump version to 5.27.1 [skip-version]"
+      ]
+    },
     {
       "version": "5.27.1",
       "date": "2026-11-30",
@@ -82,15 +92,6 @@
       "changes": [
         "fix: [AD] update extra tank to POWER NITRO with enhanced effects and adjust related tests",
         "🔖 Bump version to 5.24.5 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.24.5",
-      "date": "2026-11-16",
-      "type": "patch",
-      "changes": [
-        "fix:[AD] implement weekly challenge feature with ads and UI updates",
-        "🔖 Bump version to 5.24.4 [skip-version]"
       ]
     }
   ]

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0b0a1a">
+    <title>Chainvaders</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-mode="title">
+    <main id="stage">
+        <canvas id="game" aria-label="Chainvaders"></canvas>
+        <div class="buttons">
+            <button id="btn-fullscreen" type="button" aria-label="Full screen">
+                <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M0 0h3v1H1v2H0zM5 0h3v3H7V1H5zM0 5h1v2h2v1H0zM7 5h1v3H5V7h2z"/></svg>
+            </button>
+            <button id="btn-pause" type="button" aria-label="Pause">
+                <svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1h2v6H1zM5 1h2v6H5z"/></svg>
+            </button>
+            <button id="btn-sound" type="button" aria-label="Sound off" aria-pressed="false">
+                <svg viewBox="0 0 8 8" aria-hidden="true">
+                    <path d="M0 3h2l2-2v6L2 5H0z"/>
+                    <path class="on" d="M5 2h1v1H5zM6 3h1v2H6zM5 5h1v1H5z"/>
+                    <path class="off" d="M5 2h1v1H5zM7 2h1v1H7zM6 3h1v2H6zM5 5h1v1H5zM7 5h1v1H7z"/>
+                </svg>
+            </button>
+        </div>
+    </main>
+    <script src="../../sdk/platformsdk.obf.js"></script>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+/* The page is only a stage for the pixel canvas. */
+:root {
+    --ink: #0b0a1a;
+    --px: 3px; /* one game pixel, set by main.js */
+    --hud-right: 3;
+    --hud-top: 0;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--ink);
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#stage {
+    position: fixed;
+    inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: hidden;
+}
+
+#game {
+    display: block;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+    touch-action: none;
+}
+
+.buttons {
+    position: absolute;
+    top: calc(var(--px) * (var(--hud-top) + 4));
+    right: calc(var(--px) * var(--hud-right));
+    display: flex;
+    gap: calc(var(--px) * 2);
+}
+
+.buttons button {
+    width: calc(var(--px) * 12);
+    height: calc(var(--px) * 14);
+    padding: calc(var(--px) * 2);
+    border: 0;
+    background: #2c2750;
+    box-shadow: inset 0 calc(var(--px) * -2) 0 #1b1738;
+    cursor: pointer;
+}
+
+.buttons button:hover { background: #40397a; }
+.buttons button:focus-visible { outline: var(--px) solid #ffe14a; }
+
+.buttons svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: #fff;
+    shape-rendering: crispEdges;
+}
+
+#btn-sound[aria-pressed="false"] .off,
+#btn-sound[aria-pressed="true"] .on { display: none; }
+
+/* the two share a place: pause in a fight, full screen before and after it */
+body:not([data-mode="title"], [data-mode="results"]) #btn-fullscreen,
+body[data-mode="title"] #btn-pause,
+body[data-mode="results"] #btn-pause { display: none; }
+body[data-mode="invaded"] #btn-pause { visibility: hidden; }

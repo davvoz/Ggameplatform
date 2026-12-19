@@ -1,0 +1,10 @@
+{
+  "name": "chainvaders",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "measure": "node tools/measure.js",
+    "cover": "node ../nonna_commando/tools/shots.js http://localhost:8000/games/chainvaders/tools/cover.html thumbnail.png --size 1280x720 --wait 2500"
+  }
+}

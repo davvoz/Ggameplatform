@@ -1,8 +1,17 @@
 {
-  "version": "5.27.2",
-  "timestamp": "2026-12-08T01:53:57.372Z",
-  "buildNumber": 648,
+  "version": "5.28.0",
+  "timestamp": "2026-12-19T01:27:22.720Z",
+  "buildNumber": 649,
   "changelog": [
+    {
+      "version": "5.28.0",
+      "date": "2026-12-19",
+      "type": "minor",
+      "changes": [
+        "feat: [CV] add Chainvaders, a ranked pixel-art puzzle shooter",
+        "🔖 Bump version to 5.27.2 [skip-version]"
+      ]
+    },
     {
       "version": "5.27.2",
       "date": "2026-12-08",
@@ -83,15 +92,6 @@
       "changes": [
         "dix:[AD]add reward banners for XP and level ups with associated functionality",
         "🔖 Bump version to 5.24.6 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.24.6",
-      "date": "2026-11-16",
-      "type": "patch",
-      "changes": [
-        "fix: [AD] update extra tank to POWER NITRO with enhanced effects and adjust related tests",
-        "🔖 Bump version to 5.24.5 [skip-version]"
       ]
     }
   ]

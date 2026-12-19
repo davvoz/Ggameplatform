@@ -58,7 +58,7 @@ function explosion() {
     }
 }
 
-new Backdrop().draw(ctx, { w: W, h: H, bottom: H + 6, centerX: CENTER }, 1);
+new Backdrop().draw(ctx, { w: W, h: H, bottom: H + 6, centerX: CENTER });
 formation();
 explosion();
 stamp(sprites.ship.canvas, CENTER, H - 14, 1);

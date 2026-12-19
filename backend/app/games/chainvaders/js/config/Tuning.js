@@ -15,7 +15,7 @@ export const SHOT_TICKS = 6;
 /** a tap on a busy column is remembered for this long */
 export const TAP_MEMORY = 24;
 
-export const ROWS_PER_WAVE = 6;
+const ROWS_PER_WAVE = 6;
 const FIRST_INTERVAL = 6.5 * TICK_RATE;
 const INTERVAL_DECAY = 0.9;
 const MIN_INTERVAL = 1.1 * TICK_RATE;
@@ -24,10 +24,6 @@ export const LOW_BOARD = 14;
 export const RUSH_TICKS = 14;
 /** ...unless a column is longer than this: an extra row must never end a run */
 export const RUSH_MAX_ROWS = 5;
-
-export const GUN_CHARGE = 80;
-export const BOLT_TICKS = 26;
-export const STUN_TICKS = 70;
 
 export const CLEAR_BONUS = 500;
 const ALIEN_POINTS = 10;
@@ -52,21 +48,56 @@ export function comboWindow(count) {
 }
 
 /** Ticks between two rows. */
-export function rowInterval(wave) {
+function rowInterval(wave) {
     return Math.max(MIN_INTERVAL, Math.round(FIRST_INTERVAL * INTERVAL_DECAY ** (wave - 1)));
 }
 
-/** How many alien species are in play. */
-export function speciesCount(wave) {
-    return wave >= 5 ? 5 : 4;
-}
+const SPECIES_WAVE = 5;
 
 /** Wave that brings a special alien, its chance in each row and how much the chance grows. */
 export const SPECIALS = [
     { kind: 'bomb', wave: 2, chance: 0.3, growth: 0.01, max: 0.4 },
     { kind: 'armor', wave: 3, chance: 0.35, growth: 0.06, max: 0.8 },
-    { kind: 'gunner', wave: 4, chance: 0.3, growth: 0.04, max: 0.6 },
+    { kind: 'rocket', wave: 4, chance: 0.15, growth: 0.01, max: 0.25 },
 ];
+
+/**
+ * How an invasion comes.
+ * @typedef {Object} Invasion
+ * @property {number} start rows there at the beginning
+ * @property {number} perWave rows of a wave
+ * @property {boolean} rush a new row comes at once when the board is almost empty
+ * @property {(wave: number) => number} interval ticks between two rows
+ * @property {(wave: number) => number} species how many alien species are in play
+ * @property {(wave: number) => {kind: string, chance: number}[]} specials at most one of each in a row
+ */
+
+/** The endless invasion of the ranking: every wave is faster and stranger. @type {Invasion} */
+export const SURVIVOR_INVASION = {
+    start: START_ROWS,
+    perWave: ROWS_PER_WAVE,
+    rush: true,
+    interval: rowInterval,
+    species: (wave) => (wave >= SPECIES_WAVE ? 5 : 4),
+    specials: (wave) => SPECIALS.filter((special) => wave >= special.wave)
+        .map(({ kind, wave: first, chance, growth, max }) => ({ kind, chance: Math.min(max, chance + (wave - first) * growth) })),
+};
+
+/** The invasion of a level: always the same pace. @returns {Invasion} */
+export function steadyInvasion({ every, species, start = START_ROWS, rush = true, specials = [] }) {
+    return { start, perWave: Infinity, rush, interval: () => every * TICK_RATE, species: () => species, specials: () => specials };
+}
+
+/** Rows of the formation whose place the mothership takes. */
+export const BOSS_ROWS = 2;
+export const BOSS_WIDTH = 3;
+/** ticks the mothership takes to slide by one column */
+export const BOSS_SLIDE = 16;
+/** ticks between the end of a life of the mothership and the next one, and when in them its new body is whole */
+export const REBIRTH_TICKS = 270;
+export const REBORN_AT = 180;
+/** damage of one alien in the core, and of two fired together */
+export const CORE_DAMAGE = [1, 3];
 
 /** Points of one explosion: big groups and long chains are worth much more. */
 export function blastPoints(size, chain) {

@@ -31,7 +31,7 @@ export class Music {
         setInterval(() => this.#schedule(), SCHEDULE_MS);
     }
 
-    /** @param {'title' | 'battle'} name */
+    /** @param {'title' | 'battle' | 'finale'} name */
     play(name) {
         const song = ARRANGED.get(name);
         if (this.#song === song) return;

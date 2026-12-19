@@ -1,7 +1,7 @@
 import { MATCH, POP_TICKS, SETTLE_TICKS, blastPoints } from '../config/Tuning.js';
 import { Kind } from './Alien.js';
 import { Ev } from './Events.js';
-import { isBomb } from './Grid.js';
+import { isBomb, isRocket } from './Grid.js';
 
 /**
  * Explosions: finds the groups, burns them, pulls up what is left and looks
@@ -67,7 +67,7 @@ export class Resolver {
         if (groups.length > 0) this.#ignite(groups.flat());
     }
 
-    /** Set some aliens on fire, with the bombs and the armour around them. */
+    /** Set some aliens on fire, with all that bombs and rockets reach, and the armour around them. */
     #ignite(seeds) {
         const queue = [...seeds];
         const spots = [];
@@ -75,11 +75,10 @@ export class Resolver {
             if (spot.alien.pop > 0) continue;
             spot.alien.pop = POP_TICKS;
             spots.push(spot);
-            if (isBomb(spot.alien)) queue.push(...this.#grid.square(spot));
-            else queue.push(...this.#grid.neighbours(spot).filter(({ alien }) => isBomb(alien)));
+            queue.push(...this.#reachOf(spot));
         }
         if (spots.length === 0) return;
-        this.#crackAround(spots);
+        const cracks = this.#crackAround(spots);
         this.#burning += spots.length;
         this.chain++;
         this.bestChain = Math.max(this.bestChain, this.chain);
@@ -88,14 +87,25 @@ export class Resolver {
         const points = blastPoints(spots.length, this.chain) * multiplier;
         this.score += points;
         const bomb = spots.some(({ alien }) => isBomb(alien));
-        this.#emit({ type: Ev.MATCH, spots, points, chain: this.chain, bomb, combo: count, tier, tierUp });
+        this.#emit({ type: Ev.MATCH, spots, points, chain: this.chain, bomb, cracks, combo: count, tier, tierUp });
     }
 
+    /** The aliens that burn because this one does. */
+    #reachOf(spot) {
+        if (isBomb(spot.alien)) return this.#grid.square(spot);
+        const bombs = this.#grid.neighbours(spot).filter(({ alien }) => isBomb(alien));
+        return isRocket(spot.alien) ? [...bombs, ...this.#grid.lane(spot)] : bombs;
+    }
+
+    /** @returns {number} the armours broken */
     #crackAround(spots) {
+        let cracks = 0;
         for (const near of spots.flatMap((spot) => this.#grid.neighbours(spot))) {
             if (near.alien.kind !== Kind.ARMOR || near.alien.pop > 0) continue;
             near.alien.kind = Kind.NORMAL;
+            cracks++;
             this.#emit({ type: Ev.CRACK, spot: near });
         }
+        return cracks;
     }
 }

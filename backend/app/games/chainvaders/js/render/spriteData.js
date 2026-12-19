@@ -124,20 +124,43 @@ export const HELMET = [
     '..ddddd',
 ];
 
-/** Carried under an alien. */
-export const CANNON = [
-    '.......',
-    '.......',
-    '.......',
-    '.......',
-    '.......',
-    '.......',
-    'ss.....',
-    'sds....',
-    '.dsssss',
-    '..dssss',
-    '...ddrr',
-    '....dyy',
+/** A rocket in the colour of its alien, that looks out of the windows: it flies along the column. */
+export const ROCKET_UP = [
+    '......o',
+    '.....oo',
+    '....ooo',
+    '....###',
+    '...####',
+    '...#oo#',
+    '...#xo#',
+    '.r.####',
+    'rrr####',
+    'rrr####',
+    'rr..snn',
+    'r....ny',
+];
+
+/** The same, along the row: the only figure written in full, because its halves are different. */
+export const ROCKET_ACROSS = [
+    '..............',
+    'rrr...........',
+    '.rrr..........',
+    '..#########...',
+    'ns#########oo.',
+    'yn###ox#ox#ooo',
+    'yn###oo#oo#ooo',
+    'ns#########oo.',
+    '..#########...',
+    '.rrr..........',
+    'rrr...........',
+    '..............',
+];
+
+/** Points at the two ends of the line of a rocket. */
+export const ARROW = [
+    '..o..',
+    '.ooo.',
+    'ooooo',
 ];
 
 /** The finger that shows how to play. */

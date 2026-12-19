@@ -39,15 +39,16 @@ export class Backdrop {
     /**
      * @param {CanvasRenderingContext2D} ctx
      * @param {import('./Layout.js').Layout} layout
+     * @param {(typeof THEMES)[number]} [theme]
      */
-    draw(ctx, layout, wave) {
-        this.#prepare(layout, THEMES[(wave - 1) % THEMES.length]);
+    draw(ctx, layout, theme = THEMES[0]) {
+        this.#prepare(layout, theme);
         ctx.drawImage(this.#picture, 0, 0);
         this.#floor.draw(ctx);
         for (const pulse of this.#pulses) this.#drawPulse(ctx, pulse);
     }
 
-    /** Paints again only for a new size or a new wave. */
+    /** Paints again only for a new size or a new theme. */
     #prepare({ w, h, bottom, centerX }, theme) {
         const size = `${w}x${h}`;
         if (size === this.#size && theme === this.#theme) return;

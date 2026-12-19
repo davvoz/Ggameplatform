@@ -1,5 +1,13 @@
 const PRIMARY_BUTTON = 0;
 
+const KEYS = {
+    ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+    ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+    Space: 'confirm', Enter: 'confirm', Escape: 'back', KeyP: 'pause',
+};
+/** held down, these go on; the others act once */
+const REPEATED = new Set(['left', 'right', 'up', 'down']);
+
 /**
  * Mouse, touch and keyboard, turned into the same few commands.
  * The mouse aims by moving and acts on the press. A finger aims while it
@@ -7,53 +15,66 @@ const PRIMARY_BUTTON = 0;
  */
 export class Controls {
     #commands;
-    #toColumn;
-    #keys;
+    #toPoint;
+    /** where the finger came down, and where it was last */
+    #down = { x: 0, y: 0 };
+    #lastY = 0;
 
     /**
      * @param {HTMLElement} surface
-     * @param {{aim: (col: number) => void, nudge: (step: number) => void, press: () => void, pause: () => void}} commands
-     * @param {(clientX: number) => number} toColumn
+     * @param {{aim: (point: Object) => void, press: (point: Object) => void, key: (action: string) => void, pause: () => void, drag: (dy: number) => void, wheel: (steps: number) => boolean}} commands
+     * @param {(clientX: number, clientY: number) => {x: number, y: number}} toPoint from the page to the game's pixels
      */
-    constructor(surface, commands, toColumn) {
+    constructor(surface, commands, toPoint) {
         this.#commands = commands;
-        this.#toColumn = toColumn;
-        const left = () => commands.nudge(-1);
-        const right = () => commands.nudge(1);
-        const press = (event) => !event.repeat && commands.press();
-        const pause = (event) => !event.repeat && commands.pause();
-        this.#keys = {
-            ArrowLeft: left, KeyA: left, ArrowRight: right, KeyD: right,
-            Space: press, Enter: press, ArrowUp: press, KeyW: press, KeyP: pause, Escape: pause,
-        };
+        this.#toPoint = toPoint;
         surface.addEventListener('pointerdown', (event) => this.#onDown(event));
-        surface.addEventListener('pointermove', (event) => this.#aim(event));
+        surface.addEventListener('pointermove', (event) => this.#onMove(event));
         surface.addEventListener('pointerup', (event) => this.#onUp(event));
+        surface.addEventListener('wheel', (event) => this.#onWheel(event), { passive: false });
         surface.addEventListener('contextmenu', (event) => event.preventDefault());
         globalThis.addEventListener('keydown', (event) => this.#onKey(event));
     }
 
-    #aim(event) {
-        this.#commands.aim(this.#toColumn(event.clientX));
+    #pointOf({ clientX, clientY, pointerType }) {
+        return { ...this.#toPoint(clientX, clientY), mouse: pointerType === 'mouse' };
     }
 
     #onDown(event) {
         // inside the platform's frame: take the keyboard back from the page
         if (!document.hasFocus()) globalThis.focus();
-        this.#aim(event);
-        if (event.pointerType === 'mouse' && event.button === PRIMARY_BUTTON) this.#commands.press();
+        const point = this.#pointOf(event);
+        this.#down = point;
+        this.#lastY = point.y;
+        this.#commands.aim(point);
+        if (point.mouse && event.button === PRIMARY_BUTTON) this.#commands.press(point);
+    }
+
+    #onMove(event) {
+        const point = this.#pointOf(event);
+        this.#commands.aim(point);
+        if (event.buttons !== 0) this.#commands.drag(point.y - this.#lastY);
+        this.#lastY = point.y;
+    }
+
+    /** Where there is nothing to scroll, the wheel is left to the page around. */
+    #onWheel(event) {
+        if (event.deltaY !== 0 && this.#commands.wheel(Math.sign(event.deltaY))) event.preventDefault();
     }
 
     #onUp(event) {
-        if (event.pointerType === 'mouse') return;
-        this.#aim(event);
-        this.#commands.press();
+        const point = this.#pointOf(event);
+        if (point.mouse) return;
+        this.#commands.aim(point);
+        this.#commands.press({ ...point, travel: point.x - this.#down.x, climb: point.y - this.#down.y });
     }
 
     #onKey(event) {
-        const command = this.#keys[event.code];
-        if (!command) return;
+        const action = KEYS[event.code];
+        if (!action) return;
         event.preventDefault();
-        command(event);
+        if (event.repeat && !REPEATED.has(action)) return;
+        if (action === 'pause') this.#commands.pause();
+        else this.#commands.key(action);
     }
 }

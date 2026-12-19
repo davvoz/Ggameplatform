@@ -56,6 +56,7 @@ export class AudioEngine {
 
     /** Pause everything while the game is hidden or paused by the platform. */
     setSuspended(suspended) {
+        if (suspended === this.#suspended) return;
         this.#suspended = suspended;
         if (!this.ctx) return;
         if (suspended) this.ctx.suspend().catch(() => {});

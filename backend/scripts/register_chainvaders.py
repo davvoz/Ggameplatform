@@ -66,7 +66,7 @@ GAME_DATA = {
         "features": [
             "The invaders are your ammo: grab one, fire it back",
             "Chain reactions and a combo with five tiers, up to x6",
-            "Bombs, armoured aliens and gunners join as the waves go on",
+            "Bombs, armoured aliens and rockets join as the waves go on",
         ],
     }),
 }

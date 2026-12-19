@@ -106,9 +106,45 @@ const HORIZON = {
     arp: true,
 };
 
+/** The end of the game: bright, in G, made to dance. */
+const TRIUMPH = {
+    chords: ['G', 'D', 'Em', 'C', 'G', 'D', 'C', 'D'],
+    lead: [
+        'g5 . g5 . b5 - - . d6 - - . b5 . d6 .',
+        'a5 . a5 . d6 - - . f#6 - - . e6 . d6 .',
+        'e6 - - . d6 . b5 . g5 - - . b5 . d6 .',
+        'c6 - - . e6 - - . g6 - - - - - . .',
+        'g6 . f#6 . e6 . d6 . b5 - - . g5 . b5 .',
+        'd6 - - . a5 . d6 . f#6 - - . a6 - - .',
+        'g6 - - . e6 . c6 . e6 - - . g6 - - .',
+        'f#6 - - . d6 . f#6 . a6 - - - - - . .',
+    ],
+    bass: 'bounce',
+    drums: 'beat',
+    arp: true,
+};
+
+const PARADE = {
+    chords: ['C', 'D', 'G', 'Em', 'Am', 'D', 'G', 'G'],
+    lead: [
+        'e6 - - - g6 - e6 - c6 - - - e6 - - -',
+        'd6 - - - f#6 - d6 - a5 - - - d6 - - -',
+        'b5 - d6 - g6 - - - d6 - b5 - g5 - - -',
+        'g5 - b5 - e6 - - - b5 - g5 - e5 - - -',
+        'a5 . c6 . e6 . c6 . a5 . c6 . e6 - - .',
+        'f#5 . a5 . d6 . a5 . f#6 . d6 . a5 - - .',
+        'g6 - - . d6 . b5 . g5 . b5 . d6 . g6 .',
+        'g6 - - - - - - - . . . . d6 . d6 .',
+    ],
+    bass: 'drive',
+    drums: 'push',
+    arp: true,
+};
+
 /** @type {Object<string, {step: number, sections: Section[]}>} step: seconds */
 export const SONGS = {
     title: { step: 0.14, sections: [ORBIT, HORIZON] },
+    finale: { step: 0.1125, sections: [TRIUMPH, PARADE, { ...TRIUMPH, drums: 'push' }, PARADE] },
     battle: {
         step: 0.112,
         sections: [

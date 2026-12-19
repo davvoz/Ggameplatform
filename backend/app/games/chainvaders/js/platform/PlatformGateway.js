@@ -12,10 +12,6 @@
  * @property {number} ticks
  * @property {number} seed
  *
- * @typedef {Object} Leader the first of this week's leaderboard
- * @property {string} name
- * @property {number} score
- *
  * @typedef {Object} PlatformGateway
  * @property {(callbacks: {onPause: Function, onResume: Function}) => void} onLifecycle
  * @property {(callback: (lines: string[]) => void) => void} onReward XP and levels won
@@ -24,7 +20,6 @@
  * @property {(score: number) => void} saveBest
  * @property {() => void} startRun
  * @property {(report: RunReport) => void} finishRun
- * @property {() => Promise<Leader | null>} loadLeader
  * @property {() => void} toggleFullscreen
  */
 

@@ -27,6 +27,8 @@ export class Layout {
     bottom = MIN_H;
     /** the title shows a small example under the logo instead of the whole field */
     example = false;
+    /** rows above the formation, taken by the mothership */
+    roof = 0;
 
     /** @param {number} width @param {number} height device pixels */
     fit(width, height) {
@@ -55,6 +57,11 @@ export class Layout {
         return this.top + (this.example ? EXAMPLE_TOP : HUD_H);
     }
 
+    /** Where the formation hangs from. */
+    get deckY() {
+        return this.boardTop + this.roof * CELL_H;
+    }
+
     /** The line the invaders must not cross. */
     get lineY() {
         return this.boardTop + MAX_ROWS * CELL_H;
@@ -71,7 +78,7 @@ export class Layout {
 
     /** Centre of a row. */
     rowY(row) {
-        return this.boardTop + row * CELL_H + CELL_H / 2;
+        return this.deckY + row * CELL_H + CELL_H / 2;
     }
 
     /** The column under a horizontal position. */

@@ -64,8 +64,13 @@ html, body {
 #btn-sound[aria-pressed="false"] .off,
 #btn-sound[aria-pressed="true"] .on { display: none; }
 
-/* the two share a place: pause in a fight, full screen before and after it */
-body:not([data-mode="title"], [data-mode="results"]) #btn-fullscreen,
-body[data-mode="title"] #btn-pause,
-body[data-mode="results"] #btn-pause { display: none; }
-body[data-mode="invaded"] #btn-pause { visibility: hidden; }
+/* the two share a place: pause in a fight, full screen in the menus */
+body:not([data-mode="menu"]) #btn-fullscreen,
+body[data-mode="menu"] #btn-pause { display: none; }
+body[data-mode="over"] #btn-pause { visibility: hidden; }
+
+/* the menus use the whole screen, and the buttons its corner */
+body[data-mode="menu"] .buttons {
+    top: calc(var(--px) * 4);
+    right: calc(var(--px) * 4);
+}

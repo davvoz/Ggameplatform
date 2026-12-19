@@ -1,11 +1,15 @@
 import { Ev } from '../sim/Events.js';
+import { isRocket } from '../sim/Grid.js';
 import { AudioEngine } from './AudioEngine.js';
 import { Music } from './Music.js';
 import { Sfx } from './Sfx.js';
 import { Synth } from './Synth.js';
 
 /** Events with a sound of the same name. */
-const AUDIBLE = new Set([Ev.GRAB, Ev.FIRE, Ev.LAND, Ev.DENY, Ev.BURST, Ev.CRACK, Ev.ROW, Ev.WAVE, Ev.CLEAR, Ev.BOLT, Ev.STUN, Ev.OVER]);
+const AUDIBLE = new Set([Ev.GRAB, Ev.FIRE, Ev.LAND, Ev.DENY, Ev.BURST, Ev.CRACK, Ev.ROW, Ev.WAVE, Ev.CLEAR, Ev.OVER,
+    Ev.BOSS_HIT, Ev.BOSS_SHIELD, Ev.BOSS_ANGRY, Ev.BOSS_DOWN, Ev.BOSS_DROP, Ev.BOSS_DIZZY, Ev.BOSS_RIVET,
+    Ev.BOSS_OPEN, Ev.BOSS_SHUT,
+    Ev.BOSS_ARM, Ev.BOSS_FORGE, Ev.BOSS_BREAK, Ev.BOSS_BORN]);
 
 /** losing a shorter combo is not worth a sound */
 const SAD_COMBO = 3;
@@ -38,13 +42,11 @@ export class GameAudio {
         this.#music.heat = heat;
     }
 
+    /** @param {string | null} name null stops it */
     playMusic(name) {
         this.setMood({ danger: false, heat: 0 });
-        this.#music.play(name);
-    }
-
-    stopMusic() {
-        this.#music.stop();
+        if (name === null) this.#music.stop();
+        else this.#music.play(name);
     }
 
     /** @param {string} name @param {number} [level] how high or strong it sounds */
@@ -58,6 +60,7 @@ export class GameAudio {
             if (event.type === Ev.MATCH) this.#playMatch(event);
             else if (event.type === Ev.COMBO_LOST && event.count >= SAD_COMBO) this.play('lost');
             else if (AUDIBLE.has(event.type)) this.play(event.type, event.chain);
+            if (event.type === Ev.BURST && event.spots.some(({ alien }) => isRocket(alien))) this.play('rocket');
         }
     }
 

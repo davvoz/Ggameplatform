@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bot } from '../js/app/Bot.js';
-import { COMBO_TIERS, GUN_CHARGE, MATCH, MAX_ROWS, OVERFLOW_ROWS, STUN_TICKS, blastPoints, comboWindow } from '../js/config/Tuning.js';
+import { COMBO_TIERS, MATCH, MAX_ROWS, OVERFLOW_ROWS, SURVIVOR_INVASION, blastPoints, comboWindow } from '../js/config/Tuning.js';
 import { Rng } from '../js/core/Rng.js';
 import { Kind, createAlien } from '../js/sim/Alien.js';
 import { Combo } from '../js/sim/Combo.js';
@@ -9,6 +9,7 @@ import { Ev } from '../js/sim/Events.js';
 import { Grid } from '../js/sim/Grid.js';
 import { RowFeeder } from '../js/sim/RowFeeder.js';
 import { Simulation } from '../js/sim/Simulation.js';
+import { columnsOf } from '../js/sim/board.js';
 
 const [R, B, G, Y] = [0, 1, 2, 3];
 
@@ -82,23 +83,39 @@ test('armour refuses the beam until something explodes next to it', () => {
     assert.equal(sim.grid.cols[2][0].kind, Kind.NORMAL);
 });
 
-test('a gunner hits a ship that stays, not one that moves away', () => {
-    const create = () => {
-        const sim = new Simulation({ board: [[R], [], [], [], [], [], []] });
-        sim.grid.cols[0][0].kind = Kind.GUNNER;
-        sim.moveTo(0);
-        return sim;
-    };
-    const still = create();
-    const events = steps(still, GUN_CHARGE + STUN_TICKS / 2);
-    assert.equal(ofType(events, Ev.STUN).length, 1);
-    still.act();
-    assert.equal(still.held.length, 0, 'a stunned ship does nothing');
+/** Fire once over a formation drawn as text. @returns {Simulation} */
+function shot(rows, from, to) {
+    const sim = new Simulation({ board: columnsOf(rows) });
+    move(sim, from, to);
+    steps(sim, 60);
+    return sim;
+}
 
-    const quick = create();
-    steps(quick, GUN_CHARGE);
-    quick.moveTo(3);
-    assert.equal(ofType(steps(quick, 60), Ev.STUN).length, 0);
+const lengths = ({ grid }) => grid.cols.map((list) => list.length);
+
+test('a rocket sweeps its whole row, or its whole column, and nothing else', () => {
+    assert.deepEqual(lengths(shot(['1R.BGYB', 'GB.GB.R'], 6, 2)), [1, 1, 0, 1, 1, 0, 0]);
+    assert.deepEqual(lengths(shot(['6R.BGYB', 'GB.GB.R', 'Y......'], 6, 2)), [0, 1, 0, 2, 2, 1, 1]);
+});
+
+test('a rocket that explodes with nobody stays where it lands', () => {
+    const sim = shot(['1B.BGYB', 'G......'], 1, 0);
+    assert.deepEqual([sim.kills, sim.grid.cols[0].length], [0, 3]);
+});
+
+test('a rocket sets off the rockets and the bombs on its way, and burns the armours', () => {
+    const sim = shot(['1R.g7*B', 'GB.BYGR', '....G..'], 6, 2);
+    assert.deepEqual([lengths(sim), sim.kills], [[1, 1, 0, 1, 0, 0, 0], 10]);
+});
+
+test('rockets come in both directions, and nothing else has one', () => {
+    const feeder = new RowFeeder(new Rng(4), { ...SURVIVOR_INVASION, specials: () => [{ kind: 'rocket', chance: 0.5 }, { kind: 'armor', chance: 1 }] });
+    const grid = new Grid();
+    for (let i = 0; i < 40; i++) feeder.fill(grid, 1);
+    const aliens = grid.cols.flat();
+    const rockets = aliens.filter(({ kind }) => kind === Kind.ROCKET);
+    assert.ok(rockets.some(({ upright }) => upright) && rockets.some(({ upright }) => !upright));
+    assert.ok(aliens.every(({ kind, upright }) => kind === Kind.ROCKET || !upright));
 });
 
 test('a column takes a shot below the line, but not without limit', () => {
@@ -112,7 +129,7 @@ test('a column takes a shot below the line, but not without limit', () => {
 
 test('new rows never explode by themselves', () => {
     for (let seed = 1; seed <= 50; seed++) {
-        const feeder = new RowFeeder(new Rng(seed));
+        const feeder = new RowFeeder(new Rng(seed), SURVIVOR_INVASION);
         const grid = new Grid();
         for (let i = 0; i < MAX_ROWS; i++) feeder.fill(grid, 1 + (i % 6));
         assert.equal(grid.groups(MATCH).length, 0, `seed ${seed}`);

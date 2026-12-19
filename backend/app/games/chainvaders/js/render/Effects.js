@@ -1,5 +1,6 @@
 import { CHAIN_COLORS, C, RAINBOW } from '../config/Palette.js';
 
+export const MAX_SHAKE = 9;
 const MAX_DEBRIS = 1400;
 const GRAVITY = 0.16;
 const TEXT_LIFE = 48;
@@ -28,6 +29,10 @@ export class Effects {
         this.#texts = [];
         this.shake = 0;
         this.flash = 0;
+    }
+
+    addShake(amount) {
+        this.shake = Math.min(MAX_SHAKE, this.shake + amount);
     }
 
     /** Break a sprite into its own pixels. */

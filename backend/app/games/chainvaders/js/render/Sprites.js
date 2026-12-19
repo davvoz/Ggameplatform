@@ -2,10 +2,12 @@ import { C, SPECIES_TONES } from '../config/Palette.js';
 import { Kind } from '../sim/Alien.js';
 import { BITS } from './bitData.js';
 import { PixelCanvas } from './PixelCanvas.js';
-import { ALIENS, BOMB, CANNON, FINGER, HELMET, SHIP } from './spriteData.js';
+import { ALIENS, ARROW, BOMB, FINGER, HELMET, ROCKET_ACROSS, ROCKET_UP, SHIP } from './spriteData.js';
 
 const FIXED_INKS = { o: C.white, x: C.ink, s: C.steel, d: C.steelDark, r: C.red, n: C.orange, y: C.gold, c: C.cyan, '-': '#a3123c' };
 const CHUNK = 2;
+/** how a rocket that flies along its column is called here */
+const UPRIGHT = `${Kind.ROCKET}-up`;
 const HALO = 2;
 
 /**
@@ -25,6 +27,11 @@ export class Sprites {
     ship = bake([paint(SHIP, FIXED_INKS)]);
     /** @type {Sprite} */
     finger = bake([paint(FINGER, FIXED_INKS)]);
+    /** where a rocket flies: left and right, up and down */
+    arrows = {
+        across: [turned(ARROW), turned([...ARROW].reverse())].map((rows) => contoured(rows, FIXED_INKS)),
+        upright: [ARROW, [...ARROW].reverse()].map((rows) => contoured(rows, FIXED_INKS)),
+    };
     /** left and right, for when the armour breaks */
     helmetHalves = [HELMET, HELMET.map(reverse)].map((rows) => contoured(rows, FIXED_INKS));
 
@@ -38,7 +45,9 @@ export class Sprites {
             for (const frame of [0, 1]) {
                 const body = shade(paint(poseOf(ALIENS[species], frame), inks), tones);
                 this.#aliens.set(`${Kind.NORMAL}${species}${frame}`, bake([body]));
-                this.#aliens.set(`${Kind.GUNNER}${species}${frame}`, bake([body, paint(CANNON, inks)]));
+                const fire = { ...inks, r: tones.dark, n: frame ? C.gold : C.orange, y: frame ? C.white : C.gold };
+                this.#aliens.set(`${Kind.ROCKET}${species}${frame}`, bake([shade(PixelCanvas.fromRows(ROCKET_ACROSS, fire), tones)]));
+                this.#aliens.set(`${UPRIGHT}${species}${frame}`, bake([shade(paint(ROCKET_UP, fire), tones)]));
                 this.#aliens.set(`${Kind.ARMOR}${species}${frame}`, bake([body, withEyes(paint(HELMET, inks), tones, frame)]));
                 // a bomb has no species: the second frame only lights the fuse
                 const fuse = { ...FIXED_INKS, x: '#4a4684', y: frame ? C.gold : C.red, r: frame ? C.orange : C.red };
@@ -48,8 +57,8 @@ export class Sprites {
     }
 
     /** @returns {Sprite} */
-    alien({ kind, species }, frame) {
-        return this.#aliens.get(`${kind}${species}${frame}`);
+    alien({ kind, species, upright }, frame) {
+        return this.#aliens.get(`${upright ? UPRIGHT : kind}${species}${frame}`);
     }
 
     /** @returns {HTMLCanvasElement[]} the frames of a small drawing, in the colours of a species */
@@ -63,6 +72,9 @@ function poseOf({ body, legs }, frame) {
 }
 
 const reverse = (row) => [...row].reverse().join('');
+
+/** Rows become columns: what pointed up points left. */
+export const turned = (rows) => [...rows[0]].map((_, x) => rows.map((row) => row[x]).join(''));
 
 /** Text to pixels, mirrored on the vertical axis. */
 function paint(rows, inks) {

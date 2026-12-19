@@ -1,12 +1,10 @@
 import { levelUpLines, runDetails, xpLines } from './PlatformGateway.js';
 
-const GAME_ID = 'chainvaders';
-const LEADER_URL = `/api/leaderboard/weekly?game_id=${GAME_ID}&limit=1`;
 /** alone, with no platform around it, the game must not wait for long */
 const CONNECT_TIMEOUT = 2500;
 
 /**
- * The platform through its SDK and public endpoints. Every call fails soft:
+ * The platform through its SDK. Every call fails soft:
  * without a server the game works, it only misses the leaderboard.
  *
  * @implements {import('./PlatformGateway.js').PlatformGateway}
@@ -60,18 +58,6 @@ export class Cur8Platform {
     /** @param {import('./PlatformGateway.js').RunReport} report */
     finishRun(report) {
         this.#sdk?.gameOver(report.score, { extra_data: runDetails(report) });
-    }
-
-    async loadLeader() {
-        try {
-            const response = await fetch(LEADER_URL);
-            if (!response.ok) return null;
-            const { leaderboard } = await response.json();
-            const [first] = leaderboard ?? [];
-            return first ? { name: first.username, score: first.score } : null;
-        } catch {
-            return null;
-        }
     }
 
     toggleFullscreen() {

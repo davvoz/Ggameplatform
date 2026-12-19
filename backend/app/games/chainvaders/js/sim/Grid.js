@@ -69,6 +69,11 @@ export class Grid {
         return this.#existing(AROUND, col, row);
     }
 
+    /** Where a rocket flies: all its column or all its row. */
+    lane({ alien, col, row }) {
+        return this.spots.filter((spot) => (alien.upright ? spot.col === col : spot.row === row));
+    }
+
     /** Every alien of the same species connected to a spot, itself included. */
     group(start) {
         if (!canMatch(start.alien)) return [];
@@ -102,6 +107,17 @@ export class Grid {
         this.cols = this.cols.map((list) => list.filter((alien) => !ids.has(alien.id)));
     }
 
+    /** The armours some burning aliens break: the ones they touch and their own. @param {Spot[]} burning */
+    armorsBy(burning) {
+        const reached = [...burning, ...burning.flatMap((spot) => this.neighbours(spot))].map(({ alien }) => alien);
+        return [...new Set(reached)].filter(({ kind }) => kind === Kind.ARMOR);
+    }
+
+    /** Nothing can be grabbed. */
+    get isStuck() {
+        return this.cols.every((list) => list.length === 0 || list.at(-1).kind === Kind.ARMOR);
+    }
+
     hasKind(kind) {
         return this.cols.some((list) => list.some((alien) => alien.kind === kind));
     }
@@ -119,3 +135,4 @@ export class Grid {
 }
 
 export const isBomb = (alien) => alien.kind === Kind.BOMB;
+export const isRocket = (alien) => alien.kind === Kind.ROCKET;

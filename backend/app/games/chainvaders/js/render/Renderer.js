@@ -1,18 +1,21 @@
-import { C, COMBO_LOOKS, SPECIES_TONES } from '../config/Palette.js';
+import { C, COMBO_LOOKS, SPECIES_TONES, THEMES } from '../config/Palette.js';
+import { BOSS_ROWS } from '../config/Tuning.js';
 import { Ev } from '../sim/Events.js';
+import { isRocket } from '../sim/Grid.js';
 import { Actors } from './Actors.js';
 import { Backdrop } from './Backdrop.js';
 import { Blasts } from './Blasts.js';
+import { BossStage } from './BossStage.js';
 import { BoardView } from './BoardView.js';
 import { COMBO_SCALE, COMBO_SHOWN, ComboView } from './ComboView.js';
-import { Effects, chainColor } from './Effects.js';
+import { Effects, MAX_SHAKE, chainColor } from './Effects.js';
 import { Gestures } from './Gestures.js';
 import { CELL_H } from './Layout.js';
 import { Lightning } from './Lightning.js';
 import { Orbs } from './Orbs.js';
+import { RocketView } from './RocketView.js';
 import { TierSplash } from './TierSplash.js';
 
-const MAX_SHAKE = 9;
 const BIG_POINTS = 500;
 const CONFETTI = 20;
 const MAX_POWER = 1.5;
@@ -33,7 +36,9 @@ export class Renderer {
     #backdrop = new Backdrop();
     #lightning = new Lightning();
     #orbs = new Orbs();
+    #rockets;
     #board;
+    #boss;
     #blasts;
     #gestures;
     #combo;
@@ -41,7 +46,11 @@ export class Renderer {
     /** where the last explosion of the chain was */
     #lastBlast = null;
     #words = true;
+    /** @type {import('../sim/Simulation.js').Simulation | null} null behind the menus */
     #sim = null;
+    #theme = null;
+    /** won: the counter of the combo leaves the place to the verdict */
+    #won = false;
 
     /** Reactions to what happens in the run, one for each kind of event. */
     #reactions = {
@@ -55,7 +64,6 @@ export class Renderer {
         [Ev.CRACK]: ({ spot }) => this.#onCrack(spot),
         [Ev.ROW]: () => this.#addShake(1.5),
         [Ev.CLEAR]: (event) => this.#onClear(event),
-        [Ev.STUN]: () => this.#onStun(),
         [Ev.OVER]: () => this.#onOver(),
     };
 
@@ -71,6 +79,8 @@ export class Renderer {
         this.#layout = layout;
         this.#board = new BoardView(sprites, this.#actors, layout);
         this.#blasts = new Blasts(sprites);
+        this.#rockets = new RocketView(layout);
+        this.#boss = new BossStage({ sprites, layout, effects: this.#effects, blasts: this.#blasts, lightning: this.#lightning, actors: this.#actors });
         this.#gestures = new Gestures(sprites, layout);
         this.#combo = new ComboView(font, layout);
         this.#splash = new TierSplash(font, layout);
@@ -89,12 +99,30 @@ export class Renderer {
         this.#actors.reset();
     }
 
-    /** Show another run. */
-    attach(sim, { example = false } = {}) {
+    /** Only the sky, for the menus. @param {Object} [theme] */
+    clear(theme) {
+        this.attach(null, { theme });
+    }
+
+    /**
+     * Show another run.
+     * @param {import('../sim/Simulation.js').Simulation | null} sim
+     * @param {{example?: boolean, theme?: Object | null}} [look] theme: the sky; without one it changes with the waves
+     */
+    attach(sim, { example = false, theme = null } = {}) {
         this.#sim = sim;
+        this.#theme = theme;
+        this.#won = false;
         this.#layout.example = example;
+        this.#layout.roof = sim?.boss ? BOSS_ROWS : 0;
+        this.#boss.dress(theme?.hull);
         this.#actors.reset();
-        for (const part of [this.#effects, this.#blasts, this.#gestures, this.#lightning, this.#orbs, this.#combo, this.#splash]) part.clear();
+        for (const part of [this.#effects, this.#blasts, this.#gestures, this.#lightning, this.#orbs, this.#rockets, this.#combo, this.#splash, this.#boss]) part.clear();
+    }
+
+    /** Where the mothership was last seen. */
+    get bossPlace() {
+        return this.#boss.place;
     }
 
     /** True while the name of a new tier is on the screen. */
@@ -108,13 +136,22 @@ export class Renderer {
      */
     handle(events, { words = true } = {}) {
         this.#words = words;
-        for (const event of events) this.#reactions[event.type]?.(event);
+        for (const event of events) {
+            this.#reactions[event.type]?.(event);
+            this.#boss.react(event);
+        }
     }
 
     tick() {
+        if (!this.#sim) {
+            this.#backdrop.tick(0);
+            return;
+        }
         this.#backdrop.tick(this.#sim.over ? 0 : this.#sim.combo.tier / COMBO_LOOKS.length);
         this.#board.tick(this.#sim.grid.spots.some(({ alien }) => alien.pop > 0));
+        if (this.#sim.boss) this.#boss.tick(this.#sim.boss);
         this.#blasts.tick();
+        this.#rockets.tick();
         this.#gestures.tick();
         this.#actors.tick(this.#sim, this.#layout);
         this.#effects.tick();
@@ -134,19 +171,33 @@ export class Renderer {
      */
     draw(overlay, { field = true } = {}) {
         const ctx = this.#ctx;
+        this.#backdrop.draw(ctx, this.#layout, this.#theme ?? waveTheme(this.#sim));
+        if (this.#sim) this.#drawFight(ctx, field);
+        overlay(ctx);
+    }
+
+    #drawFight(ctx, field) {
         const { shake, flash } = this.#effects;
-        this.#backdrop.draw(ctx, this.#layout, this.#sim.wave);
         ctx.save();
         if (shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * shake), Math.round((Math.random() - 0.5) * shake));
         const behind = () => {
             this.#blasts.drawGlow(ctx);
-            if (field && !this.#sim.over) this.#combo.draw(ctx, this.#sim.combo);
+            if (this.#sim.boss) this.#boss.drawDeck(ctx);
+            if (field && !this.#sim.over && !this.#won) this.#combo.draw(ctx, this.#sim.combo);
             this.#gestures.draw(ctx);
         };
-        this.#board.draw(ctx, this.#sim, { field, ship: !this.#sim.over, behind, between: () => this.#splash.drawFigure(ctx) });
+        const between = () => {
+            this.#rockets.drawLanes(ctx, this.#sim.grid.spots, this.#actors);
+            this.#splash.drawFigure(ctx);
+        };
+        const above = () => {
+            if (this.#sim.boss) this.#boss.draw(ctx, this.#sim.boss);
+        };
+        this.#board.draw(ctx, this.#sim, { field, ship: !this.#sim.over, behind, between, above });
         this.#lightning.draw(ctx);
         this.#effects.draw(ctx);
         this.#blasts.draw(ctx);
+        this.#rockets.draw(ctx);
         this.#gestures.drawRefusal(ctx);
         this.#orbs.draw(ctx);
         this.#splash.drawLetters(ctx);
@@ -156,7 +207,19 @@ export class Renderer {
             ctx.fillRect(0, 0, this.#layout.w, this.#layout.h);
         }
         this.#effects.drawTexts(ctx, this.#font);
-        overlay(ctx);
+    }
+
+    /** A level is won. */
+    celebrate() {
+        this.#won = true;
+        this.#confetti();
+        this.#effects.flash = 0.5;
+    }
+
+    #confetti() {
+        const { left, right, shipY } = this.#layout;
+        this.#effects.confetti(left, shipY, 1, CONFETTI);
+        this.#effects.confetti(right, shipY, -1, CONFETTI);
     }
 
     // ---- reactions
@@ -216,10 +279,8 @@ export class Renderer {
     }
 
     #showTier(tier) {
-        const { left, right, shipY } = this.#layout;
         if (this.#words) this.#splash.show(tier);
-        this.#effects.confetti(left, shipY, 1, CONFETTI);
-        this.#effects.confetti(right, shipY, -1, CONFETTI);
+        this.#confetti();
         this.#effects.flash = Math.max(this.#effects.flash, 0.3);
         this.#addShake(3 + tier);
     }
@@ -233,10 +294,17 @@ export class Renderer {
         for (const { alien } of spots) {
             const { x, y } = this.#actors.place(alien);
             this.#blasts.explode(alien, { x, y }, Math.min(MAX_POWER, 1 + (chain - 1) * 0.12));
+            if (isRocket(alien)) this.#onLaunch(alien, { x, y });
         }
         if (!this.#layout.example) this.#launchOrbs(spots);
         this.#addShake(1.5 + spots.length * 0.5 + chain);
         if (chain > 1) this.#effects.flash = Math.max(this.#effects.flash, Math.min(0.4, chain * 0.1));
+    }
+
+    #onLaunch({ upright }, from) {
+        this.#rockets.launch(upright, from);
+        this.#effects.flash = Math.max(this.#effects.flash, 0.25);
+        this.#addShake(3);
     }
 
     /** One comet for each species, or the sky would be full of them. */
@@ -250,20 +318,10 @@ export class Renderer {
     }
 
     #onClear({ points }) {
-        const { centerX, boardTop } = this.#layout;
-        this.#effects.say('ALL CLEAR!', centerX, boardTop + 40, { color: C.gold, scale: 2, life: 80 });
-        this.#effects.say(`+${points}`, centerX, boardTop + 62, { scale: 2, life: 80 });
+        const { centerX, deckY } = this.#layout;
+        this.#effects.say('ALL CLEAR!', centerX, deckY + 40, { color: C.gold, scale: 2, life: 80 });
+        this.#effects.say(`+${points}`, centerX, deckY + 62, { scale: 2, life: 80 });
         this.#effects.flash = 0.5;
-    }
-
-    #onStun() {
-        const { shipX } = this.#actors;
-        const { shipY, left, right } = this.#layout;
-        for (const side of [-1, -0.4, 0.4, 1]) {
-            this.#blasts.throwBit({ name: 'star', x: shipX + side * 8, y: shipY - 6, vx: side * 1.6, vy: -2.6, gravity: 0.13, life: 46 });
-        }
-        this.#effects.say('ZAPPED!', Math.min(right - 22, Math.max(left + 22, shipX)), shipY - 26, { color: C.red });
-        this.#addShake(6);
     }
 
     #onOver() {
@@ -277,6 +335,10 @@ export class Renderer {
     }
 
     #addShake(amount) {
-        this.#effects.shake = Math.min(MAX_SHAKE, this.#effects.shake + amount);
+        this.#effects.addShake(amount);
     }
+}
+
+function waveTheme(sim) {
+    return THEMES[((sim?.wave ?? 1) - 1) % THEMES.length];
 }

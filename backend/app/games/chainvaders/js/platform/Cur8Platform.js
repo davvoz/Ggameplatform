@@ -62,7 +62,7 @@ export class Cur8Platform {
 
     toggleFullscreen() {
         if (this.#sdk) this.#sdk.toggleFullscreen();
-        else if (document.fullscreenElement) document.exitFullscreen();
+        else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         else document.documentElement.requestFullscreen?.().catch(() => {});
     }
 

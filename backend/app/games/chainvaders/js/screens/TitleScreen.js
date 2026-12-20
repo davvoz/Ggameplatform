@@ -23,7 +23,7 @@ export class TitleScreen extends MenuScreen {
 
     enter() {
         this.#restart();
-        this.app.weeklyTop.refresh();
+        void this.app.weeklyTop.refresh();
     }
 
     tick() {

@@ -136,9 +136,13 @@ document.addEventListener('visibilitychange', () => game.setAway(document.hidden
 
 platform.onLifecycle({ onPause: () => game.setAway(true), onResume: () => game.setAway(document.hidden) });
 platform.onReward((lines) => rewards.add(lines));
-// the platform opens the session that the stars and the player's own place are asked with
-platform.connect().then(() => Promise.all([platform.loadBest(), careerSync.load(), weeklyTop.refresh()])).then(([score]) => best.submit(score));
 
 new GameLoop(TICK_RATE, () => game.tick(), () => game.draw()).start();
 
 if (isLocal) globalThis.chainvaders = { game, controls };
+
+// last, for the game never waits for it: the platform opens the session
+// that the stars and the player's own place are asked with
+await platform.connect();
+const [score] = await Promise.all([platform.loadBest(), careerSync.load(), weeklyTop.refresh()]);
+best.submit(score);

@@ -23,7 +23,7 @@ export class SurvivorResultsScreen extends MenuScreen {
 
     tick() {
         super.tick();
-        if (this.age === LEADER_DELAY) this.app.weeklyTop.refresh();
+        if (this.age === LEADER_DELAY) void this.app.weeklyTop.refresh();
     }
 
     layout() {

@@ -139,7 +139,7 @@ export class LevelMission {
         const stars = won ? rule.count(sim) : 0;
         if (won) {
             career.record(this.#place, stars);
-            careerSync.save();
+            void careerSync.save();
         }
         // what was spent, and what wins one star more
         const spent = { unit: rule.unit, amount: rule.spent(sim), next: won && stars < MAX_STARS ? rule.limitFor(stars + 1) : null };

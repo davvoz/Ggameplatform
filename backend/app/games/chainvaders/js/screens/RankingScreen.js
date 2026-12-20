@@ -26,13 +26,13 @@ export class RankingScreen extends MenuScreen {
     enter() {
         this.app.renderer.clear();
         this.menu.setFocus('play');
-        this.app.weeklyTop.refresh();
+        void this.app.weeklyTop.refresh();
     }
 
     tick() {
         super.tick();
         const { weeklyTop } = this.app;
-        if (this.age === AGAIN_TICKS) weeklyTop.refresh();
+        if (this.age === AGAIN_TICKS) void weeklyTop.refresh();
         if (weeklyTop.ranking) this.#shownAt ??= this.age;
     }
 

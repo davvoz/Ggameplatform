@@ -1,8 +1,17 @@
 {
-  "version": "5.28.6",
-  "timestamp": "2026-12-22T11:55:50.820Z",
-  "buildNumber": 655,
+  "version": "5.28.7",
+  "timestamp": "2026-12-22T13:02:45.936Z",
+  "buildNumber": 656,
   "changelog": [
+    {
+      "version": "5.28.7",
+      "date": "2026-12-22",
+      "type": "patch",
+      "changes": [
+        "fix: [MAG] touch flies the ship from a corner: double gain, no dead slide past the edges, hint hand away from the ship",
+        "🔖 Bump version to 5.28.6 [skip-version]"
+      ]
+    },
     {
       "version": "5.28.6",
       "date": "2026-12-22",
@@ -84,15 +93,6 @@
       "changes": [
         "fix: [NM] monsters stuck at the screen edge, spawning over the mage, walking on air",
         "🔖 Bump version to 5.27.0 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.27.0",
-      "date": "2026-11-24",
-      "type": "minor",
-      "changes": [
-        "feat: Implement mouse drag-to-scroll functionality for game carousel and enhance mobile navigation behavior",
-        "🔖 Bump version to 5.26.0 [skip-version]"
       ]
     }
   ]

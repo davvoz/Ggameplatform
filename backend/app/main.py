@@ -41,6 +41,7 @@ from app.games.hexforge_be.router import router as hexforge_router
 from app.games.night_mage_be.router import router as night_mage_router
 from app.games.apex_drive_be.router import router as apex_drive_router
 from app.games.chainvaders_be.router import router as chainvaders_router
+from app.games.magnetron_be.router import router as magnetron_router
 from app.database import init_db
 from app.leaderboard_triggers import setup_leaderboard_triggers
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -217,6 +218,7 @@ app.include_router(hexforge_router, tags=["Hexforge"])
 app.include_router(night_mage_router, tags=["Night Mage"])
 app.include_router(apex_drive_router, tags=["Apex Drive"])
 app.include_router(chainvaders_router, tags=["Chainvaders"])
+app.include_router(magnetron_router, tags=["Magnetron"])
 #app.include_router(city_world_router, tags=["City World"])
 app.include_router(push_notifications.router, tags=["push-notifications"])
 app.include_router(campaigns.router, prefix="/campaigns", tags=["campaigns"])

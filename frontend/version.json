@@ -1,8 +1,17 @@
 {
-  "version": "5.28.2",
-  "timestamp": "2026-12-20T14:15:42.550Z",
-  "buildNumber": 651,
+  "version": "5.28.3",
+  "timestamp": "2026-12-22T10:36:07.068Z",
+  "buildNumber": 652,
   "changelog": [
+    {
+      "version": "5.28.3",
+      "date": "2026-12-22",
+      "type": "patch",
+      "changes": [
+        "fix: [MAG] add Magnetron with missions and ranked Survivor",
+        "🔖 Bump version to 5.28.2 [skip-version]"
+      ]
+    },
     {
       "version": "5.28.2",
       "date": "2026-12-20",
@@ -84,15 +93,6 @@
       "changes": [
         "Add Steem Game Card and Game Data",
         "🔖 Bump version to 5.24.9 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.24.9",
-      "date": "2026-11-19",
-      "type": "patch",
-      "changes": [
-        "fix:[AD]add worlds",
-        "🔖 Bump version to 5.24.8 [skip-version]"
       ]
     }
   ]

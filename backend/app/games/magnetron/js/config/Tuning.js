@@ -16,8 +16,8 @@ export const SHIP = {
     hull: 3,
     /** seconds of blinking after a hit */
     guard: 1.6,
-    /** finger movement to ship movement */
-    gain: 1.15,
+    /** ship movement for a finger movement: about half the field's height takes the ship across it */
+    gain: 2,
 };
 
 export const MAGNET = {

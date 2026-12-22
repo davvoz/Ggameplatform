@@ -1,5 +1,6 @@
 import { C } from '../config/Palette.js';
 import { DT, SHIP, VIEW_H } from '../config/Tuning.js';
+import { Grip } from '../input/Grip.js';
 import { KeyPad } from '../input/KeyPad.js';
 import { World } from '../sim/World.js';
 import { THIN_HEIGHT } from '../render/Font.js';
@@ -20,10 +21,12 @@ const RELEASE_HINT = 5;
 const KEY_REACH = 24;
 /** how much faster the stars rush for each step of the combo multiplier */
 const RUSH_PER_STEP = 0.6;
+/** the hand of the first hint: down in a corner, away from the ship, sliding a little */
+const HINT_HAND = { right: 30, bottom: 17, slide: 8 };
 
 /**
  * One run. The ship moves with the finger (by how far it slides, not where it
- * sits, so the finger never hides the ship); holding pulls, lifting fires.
+ * sits, see Grip, so the thumb can rest in a corner); holding pulls, lifting fires.
  * On a keyboard the arrows fly and Space is the finger: held pulls, let go fires.
  *
  * What the run is for is its mode (see modes.js): a mission or SURVIVOR.
@@ -44,7 +47,7 @@ export class PlayScreen {
     #phase = 'ready';
     #clock = 0;
     #overFor = 0;
-    /** where the finger and the ship were when the finger came down */
+    /** @type {Grip | null} the finger flying the ship */
     #grip = null;
     #pad = new KeyPad();
     /** whether the arrows were steering last tick, to stop when they are let go */
@@ -154,11 +157,11 @@ export class PlayScreen {
         if (this.#phase === 'ready') {
             const top = VIEW_H / 2 + 22;
             band(ctx, { y: top, h: 34, width: this.#app.view.w }, C.gold);
-            font.draw(ctx, 'HOLD AND DRAG ANYWHERE TO FLY', ship.x + 20, top + 6, { color: C.gold, face: 'thin' });
+            font.draw(ctx, 'HOLD IN A CORNER, DRAG TO FLY', ship.x + 20, top + 6, { color: C.gold, face: 'thin' });
             font.draw(ctx, 'LET GO TO THROW THE ROCKS', ship.x + 20, top + 14, { color: C.white, face: 'thin' });
             font.draw(ctx, 'KEYS: ARROWS + SPACE', ship.x + 20, top + 24, { color: C.grey, face: 'thin' });
-            const bob = Math.round(Math.sin(this.#clock * 5) * 3);
-            ctx.drawImage(sprites.hand, Math.round(ship.x - 4), Math.round(ship.y + 12 + bob));
+            const slide = Math.round(Math.sin(this.#clock * 3) * HINT_HAND.slide);
+            ctx.drawImage(sprites.hand, this.#app.view.w - HINT_HAND.right + slide, VIEW_H - HINT_HAND.bottom + Math.round(slide / 4));
             return;
         }
         const blink = Math.floor(this.#clock * 3) % 2 === 0;
@@ -184,15 +187,17 @@ export class PlayScreen {
         }
         this.#begin('touch');
         const { ship } = this.#world;
-        this.#grip = { finger: point, ship: { x: ship.target.x, y: ship.target.y } };
+        this.#grip = new Grip(point, ship.target);
         this.#world.hold(true);
     }
 
     move(point) {
         if (!this.#grip) return;
-        const { finger, ship } = this.#grip;
         const gain = SHIP.gain * this.#app.settings.value('touch');
-        this.#world.steer(ship.x + (point.x - finger.x) * gain, ship.y + (point.y - finger.y) * gain);
+        this.#grip.follow(point, gain, (aim) => {
+            this.#world.steer(aim.x, aim.y);
+            return this.#world.ship.target;
+        });
     }
 
     up() {

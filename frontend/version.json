@@ -1,8 +1,17 @@
 {
-  "version": "5.28.5",
-  "timestamp": "2026-12-22T10:50:41.645Z",
-  "buildNumber": 654,
+  "version": "5.28.6",
+  "timestamp": "2026-12-22T11:55:50.820Z",
+  "buildNumber": 655,
   "changelog": [
+    {
+      "version": "5.28.6",
+      "date": "2026-12-22",
+      "type": "patch",
+      "changes": [
+        "fix: [MAG] Survivor keeps getting harder: thicker waves, armour, escorts, less mending",
+        "🔖 Bump version to 5.28.5 [skip-version]"
+      ]
+    },
     {
       "version": "5.28.5",
       "date": "2026-12-22",
@@ -84,15 +93,6 @@
       "changes": [
         "feat: Implement mouse drag-to-scroll functionality for game carousel and enhance mobile navigation behavior",
         "🔖 Bump version to 5.26.0 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.26.0",
-      "date": "2026-11-24",
-      "type": "minor",
-      "changes": [
-        "feat: Enhance UI with animations and transitions, added 10 images limit upload in 500 coin post",
-        "🔖 Bump version to 5.25.0 [skip-version]"
       ]
     }
   ]

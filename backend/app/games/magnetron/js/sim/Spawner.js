@@ -1,7 +1,6 @@
 import { ENEMIES, SPAWN } from '../config/Enemies.js';
-import { DEPTH } from '../config/Stages.js';
 import { GROUND } from '../config/Terrain.js';
-import { CAPSULE, HEART } from '../config/Tuning.js';
+import { CAPSULE } from '../config/Tuning.js';
 
 const EDGE = 14;
 const ENTRY = 16;
@@ -58,30 +57,31 @@ const PATTERNS = {
 /**
  * Puts rocks, enemies and now and then a perk capsule into the world. What
  * comes depends on the stage: its altitude picks the waves and how many
- * rocks; its depth makes them come faster. On the ground, guns and hangars
+ * rocks; its threat (see threat.js) how fast and thick they come. On the ground, guns and hangars
  * stand on the pads the terrain makes. A heart comes when the ship has been
  * hurt for a while. Waves only come while the world wants them (not with a
  * boss out, nor at the fork).
  */
 export class Spawner {
     #rng;
-    /** @type {{band: Object, depth: number}} */
+    /** @type {{band: Object, threat: import('./threat.js').Threat}} */
     #stage;
     #clock = 0;
     #rockTimer = 0;
     #fieldTimer = SPAWN.fieldEvery;
     #waveTimer = SPAWN.firstWave;
     #capsuleTimer = CAPSULE.first;
-    #heartTimer = HEART.every;
+    #heartTimer;
     /** the column of the last gun or hangar put on a pad */
     #lastGun = -Infinity;
 
     /**
      * @param {() => number} rng
-     * @param {{band: Object, depth: number}} stage
+     * @param {{band: Object, threat: import('./threat.js').Threat}} stage
      */
     constructor(rng, stage) {
         this.#rng = rng;
+        this.#heartTimer = stage.threat.heartEvery;
         this.begin(stage);
     }
 
@@ -101,9 +101,12 @@ export class Spawner {
         }
     }
 
-    /** Seconds between two waves, this deep in the run and this far into a stage. */
-    static waveEvery(depth, time) {
-        return Math.max(SPAWN.waveEveryMin, SPAWN.waveEvery - depth * DEPTH.waves - time * SPAWN.waveSpeedUp);
+    /**
+     * Seconds between two waves, this far into a stage.
+     * @param {import('./threat.js').Threat} threat
+     */
+    static waveEvery({ waveCut, waveFloor }, time) {
+        return Math.max(waveFloor, SPAWN.waveEvery - waveCut - time * SPAWN.waveSpeedUp);
     }
 
     /** The patterns of an altitude that may come this far into a stage. */
@@ -120,14 +123,21 @@ export class Spawner {
         for (const pad of ground) this.#pad(world, pad);
         this.#waveTimer -= dt;
         if (this.#waveTimer <= 0) {
-            this.#waveTimer += Spawner.waveEvery(this.#stage.depth, this.#clock);
-            PATTERNS[this.#pick()](world, this.#rng);
+            this.#wave(world);
         }
         this.#capsuleTimer -= dt;
         if (this.#capsuleTimer <= 0) {
             this.#capsuleTimer += this.#stage.band.capsuleEvery;
             world.addCapsule(world.width + ENTRY, lane(world, this.#rng, EDGE + 10));
         }
+    }
+
+    /** A group of enemies; deep in SURVIVOR, now and then two at once. */
+    #wave(world) {
+        const { threat } = this.#stage;
+        this.#waveTimer += Spawner.waveEvery(threat, this.#clock);
+        PATTERNS[this.#pick()](world, this.#rng);
+        if (threat.twin > 0 && this.#rng() < threat.twin) PATTERNS[this.#pick()](world, this.#rng);
     }
 
     #rocks(dt, world) {
@@ -148,17 +158,17 @@ export class Spawner {
         if (world.ship.hull >= world.ship.maxHull) return;
         this.#heartTimer -= dt;
         if (this.#heartTimer > 0) return;
-        this.#heartTimer = HEART.every;
+        this.#heartTimer = this.#stage.threat.heartEvery;
         world.addCapsule(world.width + ENTRY, lane(world, this.#rng, EDGE + 10), 'heart');
     }
 
     /** A gun or a hangar on a pad, or nothing: more often the deeper the run, never close to the last one. */
     #pad(world, pad) {
-        const { depth } = this.#stage;
+        const { guns, hangars } = this.#stage.threat;
         if (pad.column - this.#lastGun < GROUND.spacing) return;
-        if (this.#rng() >= GROUND.gunChance + depth * DEPTH.guns) return;
+        if (this.#rng() >= GROUND.gunChance + guns) return;
         this.#lastGun = pad.column;
-        const kind = depth > 0 && this.#rng() < GROUND.hangarShare ? 'hangar' : 'turret';
+        const kind = hangars && this.#rng() < GROUND.hangarShare ? 'hangar' : 'turret';
         const { base } = ENEMIES[kind];
         const y = pad.side === 'floor' ? pad.y - base : pad.y + base;
         world.addEnemy(kind, world.terrain.screenX(pad.column), y, { side: pad.side });

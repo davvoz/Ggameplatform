@@ -1,6 +1,7 @@
-import { BOSS, BOSSES } from '../config/Bosses.js';
+import { BOSSES } from '../config/Bosses.js';
 import { approach } from './math.js';
 import { Boss } from './Boss.js';
+import { bossPower } from './threat.js';
 
 const TAU = Math.PI * 2;
 const DEF = BOSSES.nucleus;
@@ -47,9 +48,9 @@ export class Nucleus extends Boss {
     #echoes = 0;
     #gap = Math.PI;
 
-    constructor(x, y, level = 0) {
-        super('nucleus', x, y, level);
-        this.#pace = 1 + level * BOSS.pacePerLevel;
+    constructor(x, y, level = 0, power = bossPower(level)) {
+        super('nucleus', x, y, level, power);
+        this.#pace = this.power.pace;
         this.#reset();
     }
 

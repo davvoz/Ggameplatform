@@ -1,5 +1,4 @@
 import { BOSS } from '../config/Bosses.js';
-import { CHECKPOINT } from '../config/Survivor.js';
 import { FORK, ROUTE } from '../config/Stages.js';
 import { MapRoute } from './routes.js';
 
@@ -29,6 +28,8 @@ export class Journey {
     stop;
     /** stages deep in the game, for the pace and the bosses */
     depth;
+    /** @type {import('./threat.js').Threat} how hard this stage is, on the route's curve */
+    threat;
     /** 'fly', 'boss', 'outro', 'cleared', 'talents', 'fork' or 'done' */
     leg = 'fly';
     /** @type {{x: number, up: import('./routes.js').Stop, down: import('./routes.js').Stop, taken: 'up' | 'down' | null} | null} the wedge and the stops past its gates, while on screen */
@@ -44,11 +45,12 @@ export class Journey {
         this.route = route;
         this.stop = route.start;
         this.depth = route.depth;
+        this.threat = route.threat(this.depth, this.stop);
         this.path = [this.stop];
     }
 
     get stage() {
-        return { band: this.stop.band, depth: this.depth, stop: this.stop };
+        return { band: this.stop.band, depth: this.depth, stop: this.stop, threat: this.threat };
     }
 
     /** the number of this stage in the run, from 1 */
@@ -117,7 +119,7 @@ export class Journey {
         }
         if (world.time < this.#legEnds) return;
         this.leg = 'boss';
-        world.bossIn(this.stop.bosses, this.depth);
+        world.bossIn(this.stop.bosses, this.depth, this.threat.boss);
     }
 
     #bossesDown(world) {
@@ -132,13 +134,14 @@ export class Journey {
             world.win();
             return;
         }
-        world.reward(this.stage.band.reward);
+        const { reward } = this.stage.band;
+        world.reward(this.threat.bandHeal ? reward : { ...reward, heal: 0 });
         this.leg = 'cleared';
         this.#legEnds = world.time + BOSS.cleared;
     }
 
     #afterClear(world) {
-        if (this.stop.checkpoint) world.checkpoint(CHECKPOINT.heal);
+        if (this.stop.checkpoint) world.checkpoint(this.threat.checkpointHeal);
         if (this.stop.talents) {
             this.leg = 'talents';
             world.openTalents();
@@ -164,6 +167,7 @@ export class Journey {
         const climb = stop.row - this.stop.row;
         this.depth += 1;
         this.stop = stop;
+        this.threat = this.route.threat(this.depth, stop);
         this.path.push(stop);
         this.leg = 'fly';
         this.#calm = false;

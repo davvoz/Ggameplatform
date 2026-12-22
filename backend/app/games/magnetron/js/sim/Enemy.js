@@ -22,7 +22,7 @@ const MOVES = {
         }
         enemy.x = Math.max(post, enemy.x - enemy.speed * dt);
         bob(enemy);
-        enemy.reload -= dt;
+        enemy.reload -= dt * enemy.fire;
         if (enemy.x === post && enemy.reload <= 0) {
             enemy.reload = reload;
             world.enemyFire(enemy);
@@ -35,7 +35,7 @@ const MOVES = {
     /** It rides the ground, and fires whenever it can see the ship. */
     turret(enemy, dt, world) {
         enemy.x = world.terrain.screenX(enemy.anchor);
-        enemy.reload -= dt;
+        enemy.reload -= dt * enemy.fire;
         if (enemy.reload > 0 || !world.onScreen(enemy) || !world.inSight(enemy)) return;
         enemy.reload = enemy.def.reload;
         world.enemyFire(enemy);
@@ -43,7 +43,7 @@ const MOVES = {
     /** It rides the ground and lets a drone out of its hatch now and then. */
     hangar(enemy, dt, world) {
         enemy.x = world.terrain.screenX(enemy.anchor);
-        enemy.reload -= dt;
+        enemy.reload -= dt * enemy.fire;
         if (enemy.reload > 0 || !world.onScreen(enemy)) return;
         enemy.reload = enemy.def.reload;
         const { x, y } = enemy.part(enemy.def.hatch);
@@ -127,7 +127,11 @@ export class Enemy {
      * @param {{phase?: number, pace?: number, side?: 'floor' | 'ceiling'}} [options] pace multiplies the speed;
      *   side: what a ground enemy stands on
      */
-    constructor(kind, x, y, { phase = 0, pace = 1, side = 'floor' } = {}) {
+    /**
+     * @param {{phase?: number, pace?: number, side?: 'floor' | 'ceiling', armor?: number, fire?: number}} [options]
+     *   armor: hit points over the listed ones; fire: how many times quicker its gun reloads
+     */
+    constructor(kind, x, y, { phase = 0, pace = 1, side = 'floor', armor = 0, fire = 1 } = {}) {
         this.kind = kind;
         this.def = ENEMIES[kind];
         this.x = x;
@@ -135,7 +139,8 @@ export class Enemy {
         this.baseY = y;
         this.phase = phase;
         this.speed = this.def.speed * pace;
-        this.hp = this.def.hp;
+        this.hp = this.def.hp + armor;
+        this.fire = fire;
         this.side = side;
         this.reload = this.def.first ?? this.def.reload ?? 0;
     }

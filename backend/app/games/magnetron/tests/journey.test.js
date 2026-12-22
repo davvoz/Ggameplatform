@@ -8,6 +8,7 @@ import { gates, gatesToGoal, missionOf, rowOf, sector, ways } from '../js/sim/Se
 import { MapRoute } from '../js/sim/routes.js';
 import { Spawner } from '../js/sim/Spawner.js';
 import { World } from '../js/sim/World.js';
+import { missionThreat } from '../js/sim/threat.js';
 import { WIDTH, count, field, flyRoute, pathOf, run } from './helpers.js';
 
 const [MISSION] = MISSIONS;
@@ -140,7 +141,7 @@ test('the belt mends a heart when cleared; deep space rains perks', () => {
 });
 
 test('deeper stages send waves sooner and faster enemies', () => {
-    assert.ok(Spawner.waveEvery(4, 0) < Spawner.waveEvery(0, 0));
+    assert.ok(Spawner.waveEvery(missionThreat(4), 0) < Spawner.waveEvery(missionThreat(0), 0));
     const world = field();
     flyRoute(world, 'down', STAGE * 2);
     assert.ok(world.pace > 1);

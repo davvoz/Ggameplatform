@@ -1,6 +1,7 @@
 import { BOSS, BOSSES } from '../config/Bosses.js';
 import { VIEW_H } from '../config/Tuning.js';
 import { approach } from './math.js';
+import { bossPower } from './threat.js';
 
 /** room it keeps from the left edge at the end of a charge */
 const CHARGE_STOP = 6;
@@ -118,21 +119,23 @@ export class Boss {
     /**
      * @param {keyof BOSSES} kind
      * @param {number} level how deep in the run it comes: 0 at the first stage
+     * @param {import('./threat.js').BossPower} [power] how tough and quick: by its level unless given
      */
-    constructor(kind, x, y, level = 0) {
+    constructor(kind, x, y, level = 0, power = bossPower(level)) {
         this.kind = kind;
         this.def = BOSSES[kind];
         this.x = x;
         this.y = y;
         this.level = level;
-        this.maxHp = Math.round(this.def.hp * (1 + level * BOSS.hpPerLevel));
+        this.power = power;
+        this.maxHp = Math.round(this.def.hp * power.hp);
         this.hp = this.maxHp;
         this.speed = this.def.speed;
         this.#reload = this.#every;
     }
 
     get #every() {
-        return this.def.every / (1 + this.level * BOSS.pacePerLevel) / this.#rage;
+        return this.def.every / this.power.pace / this.#rage;
     }
 
     get enraged() {

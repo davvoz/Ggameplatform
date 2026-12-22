@@ -6,6 +6,7 @@ import { BANDS } from '../js/config/Stages.js';
 import { DT } from '../js/config/Tuning.js';
 import { Spawner } from '../js/sim/Spawner.js';
 import { World } from '../js/sim/World.js';
+import { missionThreat } from '../js/sim/threat.js';
 
 const WIDTH = 390;
 const LIMIT = 300;
@@ -38,8 +39,8 @@ test('a stage starts with easy waves and opens up as it goes', () => {
     const belt = BANDS.find((band) => band.id === 'belt');
     assert.deepEqual(Spawner.patternsAt(belt, 0).map((wave) => wave.pattern), ['single', 'column']);
     assert.equal(Spawner.patternsAt(belt, 30).length, belt.waves.length);
-    assert.ok(Spawner.waveEvery(0, 0) > Spawner.waveEvery(0, 30));
-    assert.equal(Spawner.waveEvery(9, 9999), SPAWN.waveEveryMin);
+    assert.ok(Spawner.waveEvery(missionThreat(0), 0) > Spawner.waveEvery(missionThreat(0), 30));
+    assert.equal(Spawner.waveEvery(missionThreat(9), 9999), SPAWN.waveEveryMin);
 });
 
 test('rocks are on screen from the start', () => {

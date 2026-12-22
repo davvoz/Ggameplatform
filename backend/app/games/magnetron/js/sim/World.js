@@ -1,6 +1,6 @@
 import { BOSS } from '../config/Bosses.js';
 import { PERK_POWER, PERKS } from '../config/Perks.js';
-import { DEPTH, FORK, ROUTE } from '../config/Stages.js';
+import { FORK, ROUTE } from '../config/Stages.js';
 import { TALENTS } from '../config/Talents.js';
 import { CAPSULE, COMBO, ENEMY_SHOT, HEART, MAGNET, ROCK, SHIP, VIEW_H, VOLLEY } from '../config/Tuning.js';
 import { makeBoss } from './makeBoss.js';
@@ -146,7 +146,7 @@ export class World {
 
     /** how much faster than listed the enemies are, this deep in the run */
     get pace() {
-        return 1 + this.journey.depth * DEPTH.pace;
+        return this.journey.threat.pace;
     }
 
     get load() {
@@ -243,7 +243,8 @@ export class World {
 
     /** @param {{phase?: number, side?: 'floor' | 'ceiling'}} [options] */
     addEnemy(kind, x, y, { phase = 0, side = 'floor' } = {}) {
-        const enemy = new Enemy(kind, x, y, { phase, pace: this.pace, side });
+        const { armor, fire } = this.journey.threat;
+        const enemy = new Enemy(kind, x, y, { phase, pace: this.pace, side, armor, fire });
         if (enemy.def.ground) enemy.anchor = this.terrain.scrolled + x;
         this.enemies.push(enemy);
         return enemy;
@@ -356,11 +357,13 @@ export class World {
     /**
      * The bosses of the stage, together: each takes its lane (see BOSS.lanes).
      * @param {string[]} kinds keys of BOSSES, the main one first
+     * @param {number} level how deep in the run they come
+     * @param {import('./threat.js').BossPower} [power] how tough and quick they are, by the route's curve
      */
-    bossIn(kinds, level) {
+    bossIn(kinds, level, power) {
         this.bosses = kinds.map((kind, index) => {
             const lane = BOSS.lanes[kinds.length - 1][index];
-            const boss = makeBoss(kind, this.width + BOSS_ENTRY + index * BOSS_ENTRY, kinds.length > 1 ? lane.middle : VIEW_H / 2, level);
+            const boss = makeBoss(kind, this.width + BOSS_ENTRY + index * BOSS_ENTRY, kinds.length > 1 ? lane.middle : VIEW_H / 2, level, power);
             boss.lane = lane;
             if (boss.def.ground) boss.anchor = this.terrain.scrolled + boss.x;
             this.enemies.push(boss);

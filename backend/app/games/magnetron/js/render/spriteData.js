@@ -64,6 +64,17 @@ export const PAUSE_ICON = [
     '##..##',
 ];
 
+/** Four corners pointing out: the whole screen. */
+export const FULLSCREEN_ICON = [
+    '###.###',
+    '#.....#',
+    '#.....#',
+    '.......',
+    '#.....#',
+    '#.....#',
+    '###.###',
+];
+
 export const GEAR_ICON = [
     '...#...',
     '.#####.',

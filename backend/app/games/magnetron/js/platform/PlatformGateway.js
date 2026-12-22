@@ -20,6 +20,7 @@ import { CHECKPOINT } from '../config/Survivor.js';
  * @property {(score: number) => void} saveBest
  * @property {() => void} startRun
  * @property {(report: RunReport) => void} finishRun
+ * @property {() => void} toggleFullscreen
  */
 
 /** What the server keeps of a run: the quests add these numbers up. */

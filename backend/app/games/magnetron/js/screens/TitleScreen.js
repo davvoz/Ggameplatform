@@ -30,8 +30,8 @@ const SIDE_BY_SIDE = 300;
 const FADE = [0.62, 0.4, 0.22, 0.1];
 const FADE_STEP = 4;
 const SHADE = 0.88;
-/** the room the sound and options buttons take, top right */
-const CORNER_BUTTONS = 44;
+/** the corner buttons, top right: full screen (not on phones), sound, options */
+const CORNER = { size: 16, step: 20, margin: 4 };
 const RULE_TOP = 44;
 const RULE_STEP = 15;
 const TILE = 12;
@@ -43,7 +43,7 @@ const silent = (settings) => AUDIO.every(({ id }) => settings.index(id) === 0);
  * The title: a bot plays behind it, so the rule shows itself; the left side
  * says it in three steps, then the two ways to play: SURVIVOR, the endless
  * run of the weekly ranking, on a golden card, and the MISSIONS; and the
- * RANKING. Top right, the sound on or off and the options.
+ * RANKING. Top right, the full screen, the sound on or off and the options.
  */
 export class TitleScreen {
     #app;
@@ -73,7 +73,8 @@ export class TitleScreen {
     #left() {
         const { w } = this.#app.view;
         if (w >= SIDE_BY_SIDE) return 0;
-        return Math.max(0, Math.min(Math.round((w - COLUMN) / 2), w - COLUMN - CORNER_BUTTONS));
+        const corner = this.#corner(this.#cornerButtons() - 1).x - CORNER.margin;
+        return Math.max(0, Math.min(Math.round((w - COLUMN) / 2), corner - COLUMN));
     }
 
     /** Where each choice is: the golden card, then the missions and the ranking side by side. */
@@ -88,12 +89,27 @@ export class TitleScreen {
         };
     }
 
-    #sound() {
-        return { x: this.#app.view.w - 40, y: 4, w: 16, h: 16 };
+    #cornerButtons() {
+        return this.#app.fullscreen.offered ? 3 : 2;
+    }
+
+    /** The place of a corner button, counted from the right edge. */
+    #corner(fromRight) {
+        const { size, step, margin } = CORNER;
+        return { x: this.#app.view.w - margin - size - fromRight * step, y: margin, w: size, h: size };
     }
 
     #gear() {
-        return { x: this.#app.view.w - 20, y: 4, w: 16, h: 16 };
+        return this.#corner(0);
+    }
+
+    #sound() {
+        return this.#corner(1);
+    }
+
+    /** null on phones, where it is not offered */
+    #fullscreen() {
+        return this.#app.fullscreen.offered ? this.#corner(2) : null;
     }
 
     tick() {
@@ -123,6 +139,8 @@ export class TitleScreen {
         this.#choices(ctx, left + COLUMN / 2, best.score);
         button(ctx, font, this.#sound(), { icon: silent(settings) ? sprites.icons.soundOff : sprites.icons.soundOn });
         button(ctx, font, this.#gear(), { icon: sprites.icons.gear });
+        const fullscreen = this.#fullscreen();
+        if (fullscreen) button(ctx, font, fullscreen, { icon: sprites.icons.fullscreen });
         this.#options?.draw(ctx, this.#clock);
     }
 
@@ -206,6 +224,7 @@ export class TitleScreen {
             for (const { id, start } of AUDIO) settings.set(id, wake ? start : 0);
             sfx.play('click');
         } else if (inside(point, this.#gear())) this.#openOptions();
+        else if (this.#fullscreen() && inside(point, this.#fullscreen())) this.#app.fullscreen.toggle();
         else {
             const places = this.#places();
             const picked = CHOICES.find((id) => inside(point, places[id]));

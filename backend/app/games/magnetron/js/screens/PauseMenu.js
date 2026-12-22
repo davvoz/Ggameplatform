@@ -15,6 +15,8 @@ const HEAD = 37;
  * options, or one of the run's exits (start over, leave, end it). The exits
  * ask "sure?" before they throw the run away. Taps pick a button; on keys
  * the arrows walk, Space or Enter picks, Escape or P goes back to the run.
+ * Where the pause button was, the full screen button (not on phones), as in
+ * the menus of Chainvaders.
  */
 export class PauseMenu {
     #app;
@@ -63,6 +65,14 @@ export class PauseMenu {
         const middle = box.x + box.w / 2;
         this.#lines.forEach((line, i) => font.draw(ctx, line, middle, box.y + HEADER + 5 + i * 7, { color: C.grey, align: 'center', face: 'thin' }));
         this.#buttons().forEach((place, i) => this.#button(ctx, place, i, clock));
+        const corner = this.#corner();
+        if (corner) button(ctx, font, corner, { icon: this.#app.sprites.icons.fullscreen });
+    }
+
+    /** null on phones, where it is not offered */
+    #corner() {
+        const { fullscreen, hud, view } = this.#app;
+        return fullscreen.offered ? hud.menuButton(view.w) : null;
     }
 
     #button(ctx, place, i, clock) {
@@ -76,6 +86,11 @@ export class PauseMenu {
     }
 
     down(point) {
+        const corner = this.#corner();
+        if (corner && inside(point, corner)) {
+            this.#app.fullscreen.toggle();
+            return;
+        }
         const i = this.#buttons().findIndex((place) => inside(point, place));
         if (i < 0) return;
         this.#focus = i;

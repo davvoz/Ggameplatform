@@ -10,7 +10,7 @@ import { rockArt } from './art/rocks.js';
 import { shipArt } from './art/ship.js';
 import { paint, tint } from './pixels.js';
 import {
-    CAPSULE, GEAR_ICON, HAND, HAND_INKS, HEART, MENU_ICON, PAUSE_ICON, PERK_ICONS, SKULL_ICON, SPEAKER_OFF, SPEAKER_ON, STAR,
+    CAPSULE, FULLSCREEN_ICON, GEAR_ICON, HAND, HAND_INKS, HEART, MENU_ICON, PAUSE_ICON, PERK_ICONS, SKULL_ICON, SPEAKER_OFF, SPEAKER_ON, STAR,
     TALENT_ICONS, TARGET_ICON, TROPHY_ICON,
 } from './spriteData.js';
 
@@ -82,6 +82,7 @@ export class Sprites {
         menu: mono(MENU_ICON, C.white),
         pause: mono(PAUSE_ICON, C.white),
         gear: mono(GEAR_ICON, C.white),
+        fullscreen: mono(FULLSCREEN_ICON, C.white),
         soundOn: mono(SPEAKER_ON, C.white),
         soundOff: mono(SPEAKER_OFF, C.white),
         skull: mono(SKULL_ICON, C.red),

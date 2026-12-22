@@ -48,6 +48,16 @@ export class Cur8Platform {
         this.#sdk?.resetSession().catch((error) => console.error('[Magnetron] session reset failed', error));
     }
 
+    /**
+     * The whole screen and back: the SDK asks the platform (its frame, and the
+     * iOS fallback); alone, the page asks the browser.
+     */
+    toggleFullscreen() {
+        if (this.#sdk?.toggleFullscreen) this.#sdk.toggleFullscreen();
+        else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+
     /** @param {import('./PlatformGateway.js').RunReport} report */
     finishRun(report) {
         this.#sdk?.gameOver(report.score, { extra_data: runDetails(report) });

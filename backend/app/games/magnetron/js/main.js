@@ -60,6 +60,11 @@ const best = new Best();
 const career = new Career({ allOpen: isLocal && query.get('open') !== 'won' });
 const careerSync = new CareerSync(new MissionsServer(), career);
 const weeklyTop = new WeeklyTop(new RankingServer());
+// as in Apex Drive: on phones the browser's full screen fights the platform's rotation
+const fullscreen = {
+    offered: !globalThis.matchMedia('(pointer: coarse)').matches,
+    toggle: () => platform.toggleFullscreen(),
+};
 settings.watch(() => {
     sfx.volume = settings.value('sound');
     music.volume = settings.value('music');
@@ -81,6 +86,7 @@ const game = new Game({
     career,
     careerSync,
     weeklyTop,
+    fullscreen,
     backdrop: new Backdrop(),
     worldView: new WorldView({ sprites, font, effects }),
     hud: new Hud({ font, sprites }),

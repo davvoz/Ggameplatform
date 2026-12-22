@@ -1,8 +1,17 @@
 {
-  "version": "5.28.4",
-  "timestamp": "2026-12-22T10:44:35.347Z",
-  "buildNumber": 653,
+  "version": "5.28.5",
+  "timestamp": "2026-12-22T10:50:41.645Z",
+  "buildNumber": 654,
   "changelog": [
+    {
+      "version": "5.28.5",
+      "date": "2026-12-22",
+      "type": "patch",
+      "changes": [
+        "fix: [MAG] full screen button like Apex Drive, hidden on touch",
+        "🔖 Bump version to 5.28.4 [skip-version]"
+      ]
+    },
     {
       "version": "5.28.4",
       "date": "2026-12-22",
@@ -84,15 +93,6 @@
       "changes": [
         "feat: Enhance UI with animations and transitions, added 10 images limit upload in 500 coin post",
         "🔖 Bump version to 5.25.0 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.25.0",
-      "date": "2026-11-23",
-      "type": "minor",
-      "changes": [
-        "feat: Implement weekly report generation with highlights and publishing functionality",
-        "🔖 Bump version to 5.24.10 [skip-version]"
       ]
     }
   ]

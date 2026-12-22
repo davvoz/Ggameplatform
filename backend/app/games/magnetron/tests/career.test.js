@@ -97,7 +97,7 @@ test('the week ends on Monday at midnight UTC; the leader line names the first',
 
 test('what the platform keeps of a survivor run, for the quests', () => {
     assert.deepEqual(runDetails({ stages: 7, kills: 120, bestChain: 5, bestCombo: 33, time: 301.6 }), {
-        stages: 7, stages_cleared: 6, enemies_defeated: 120, best_chain: 5, best_combo: 33, seconds: 302,
+        stages: 7, stages_cleared: 6, checkpoints: 2, enemies_defeated: 120, best_chain: 5, best_combo: 33, seconds: 302,
     });
 });
 

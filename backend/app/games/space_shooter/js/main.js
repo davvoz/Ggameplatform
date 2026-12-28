@@ -7,6 +7,10 @@ import Game from './Game.obf.js';
 let sessionStarted = false;
 let platformBalance = 0;
 const CONTINUE_COST = 50;
+const BALANCE_TIMEOUT_MS = 5000;
+const BALANCE_RETRY_MS = [1000, 2000, 4000, 8000, 15000, 30000];
+let balanceKnown = false;
+let balanceRetryTimer = null;
 
 // Get parent origin for secure postMessage
 function getParentOrigin() {
@@ -21,7 +25,7 @@ function getParentOrigin() {
 }
 const parentOrigin = getParentOrigin();
 
-// Load user's coin balance
+// Load user's coin balance. null means "could not be read", which is not the same as 0 coins
 async function loadUserBalance() {
     let userId = globalThis.platformConfig?.userId;
     
@@ -29,18 +33,20 @@ async function loadUserBalance() {
         userId = PlatformSDK.getConfig()?.userId;
     }
 
-    if (!userId) return 0;
+    // The platform answered and nobody is signed in: there are no coins to wait for
+    if (!userId) return globalThis.platformConfig ? 0 : null;
 
     try {
         const response = await fetch(`/api/coins/${userId}/balance`, {
-            credentials: 'include'
+            credentials: 'include',
+            signal: AbortSignal.timeout(BALANCE_TIMEOUT_MS)
         });
-        if (!response.ok) return 0;
+        if (!response.ok) return null;
         const data = await response.json();
-        return data.balance || 0;
+        return Number.isFinite(data.balance) ? data.balance : null;
     } catch (e) {
         console.error('Failed to load balance:', e);
-        return 0;
+        return null;
     }
 }
 
@@ -203,6 +209,7 @@ globalThis.handleContinueGame = handleContinueGame;
 // ========== PRE-GAME SHOP SYSTEM ==========
 
 const SHOP_UPGRADE_COST = 50;
+const BALANCE_LOADING_TEXT = 'Loading your coins…';
 
 async function handleShopUpgradePurchase(cost) {
     if (typeof PlatformSDK === 'undefined') return false;
@@ -257,15 +264,48 @@ async function handleShopUpgradePurchase(cost) {
 
 globalThis.handleShopUpgradePurchase = handleShopUpgradePurchase;
 
-// Refresh balance from server (used before showing shop on restart)
-async function refreshPlatformBalance() {
-    try {
-        platformBalance = await loadUserBalance();
-        globalThis.platformBalance = platformBalance;
-    } catch (e) {
-        // Keep existing balance
-        console.error('Failed to refresh balance:', e);
+// Refresh balance from server (used before showing shop on restart).
+// A failed read keeps the last known balance and tries again in the background.
+async function refreshPlatformBalance(attempt = 0) {
+    clearTimeout(balanceRetryTimer);
+    const balance = await loadUserBalance();
+    if (balance !== null) {
+        platformBalance = balance;
+        globalThis.platformBalance = balance;
+        balanceKnown = true;
+        return;
     }
+    if (attempt < BALANCE_RETRY_MS.length) {
+        clearTimeout(balanceRetryTimer);
+        balanceRetryTimer = setTimeout(() => retryBalance(attempt + 1), BALANCE_RETRY_MS[attempt]);
+    }
+}
+
+async function retryBalance(attempt) {
+    const wasKnown = balanceKnown;
+    await refreshPlatformBalance(attempt);
+    // The shop or the continue button may be open with no balance: draw them again
+    if (wasKnown || !balanceKnown) return;
+    const game = globalThis.game;
+    if (game?.state === 'shop') game.updateShopUI();
+    else if (game?.state === 'gameover') game.updateContinueUI();
+}
+
+// Until the balance is read, the shop and the continue button must not say "0 coins"
+function showUnknownBalance(game) {
+    const updateShopUI = game.updateShopUI.bind(game);
+    game.updateShopUI = () => {
+        updateShopUI();
+        if (balanceKnown) return;
+        if (game.shopBalanceEl) game.shopBalanceEl.textContent = '…';
+        const message = document.querySelector('#pregame-shop .shop-insufficient-msg');
+        if (message) message.textContent = BALANCE_LOADING_TEXT;
+    };
+    const updateContinueUI = game.updateContinueUI.bind(game);
+    game.updateContinueUI = async () => {
+        await updateContinueUI();
+        if (!balanceKnown && game.continueBalanceEl) game.continueBalanceEl.textContent = BALANCE_LOADING_TEXT;
+    };
 }
 
 globalThis.refreshPlatformBalance = refreshPlatformBalance;
@@ -283,14 +323,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await initSDK();
     
     // Load user balance for continue system
-    try {
-        platformBalance = await loadUserBalance();
-        globalThis.platformBalance = platformBalance;
-    } catch (e) {
-        console.error('Failed to load user balance:', e);
-        platformBalance = 0;
-        globalThis.platformBalance = 0;
-    }
+    await refreshPlatformBalance();
     
     // Prevent default touch behaviors (exclude fullscreen button)
     document.body.addEventListener('touchstart', (e) => {
@@ -310,6 +343,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     // Expose game instance for debugging
     globalThis.game = game;
+    showUnknownBalance(game);
     
     // Fullscreen button - use click event (works for both mouse and touch)
     if (fullscreenBtn) {

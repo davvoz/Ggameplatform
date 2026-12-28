@@ -1,3 +1,6 @@
+const BALANCE_TIMEOUT_MS = 3000;
+const BALANCE_RETRY_MS = [400, 1200];
+
 /**
  * PlatformCoinService — Thin adapter for platform coin operations.
  *
@@ -54,27 +57,40 @@ class PlatformCoinService {
     // ──────────────────────── Balance ────────────────────────
 
     /**
-     * Fetch the current coin balance from the server.
-     * @returns {Promise<number>} Balance, or 0 on error.
+     * Fetch the current coin balance from the server, trying again if it fails.
+     * @returns {Promise<number|null>} Balance, else the last known one, or null when never read.
      */
     async fetchBalance() {
-        const userId = this._ensureUserId();
-        if (!userId) return 0;
+        for (const delay of [0, ...BALANCE_RETRY_MS]) {
+            if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+            const balance = await this._readBalance();
+            if (balance !== null) {
+                this._balance = balance;
+                break;
+            }
+        }
+        return this._balance;
+    }
 
+    async _readBalance() {
+        const userId = this._ensureUserId();
+        if (!userId) return null;
         try {
-            const res = await fetch(`/api/coins/${userId}/balance`, { credentials: 'include' });
-            if (!res.ok) return this._balance ?? 0;
+            const res = await fetch(`/api/coins/${userId}/balance`, {
+                credentials: 'include',
+                signal: AbortSignal.timeout(BALANCE_TIMEOUT_MS)
+            });
+            if (!res.ok) return null;
             const data = await res.json();
-            this._balance = data.balance ?? 0;
-            return this._balance;
+            return Number.isFinite(data.balance) ? data.balance : null;
         } catch {
-            return this._balance ?? 0;
+            return null;
         }
     }
 
-    /** Cached balance (call fetchBalance at least once first). */
+    /** Cached balance, null when it was never read. */
     get balance() {
-        return this._balance ?? 0;
+        return this._balance;
     }
 
     // ──────────────────────── Spend ────────────────────────
@@ -104,8 +120,9 @@ class PlatformCoinService {
 
             if (!res.ok) return false;
 
-            // Optimistic local update
-            if (this._balance !== null) this._balance -= amount;
+            const transaction = await res.json().catch(() => null);
+            if (Number.isFinite(transaction?.balance_after)) this._balance = transaction.balance_after;
+            else if (this._balance !== null) this._balance -= amount;
             return true;
         } catch {
             return false;

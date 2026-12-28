@@ -1,3 +1,8 @@
+/** An unknown balance (null) does not block: the server checks it when the coins are spent. */
+function canAfford(balance, cost) {
+    return balance === null || balance >= cost;
+}
+
 class UIManager {
     constructor(game) {
         this.game = game;
@@ -311,7 +316,7 @@ class UIManager {
         const balEl = document.createElement('div');
         balEl.className = 'coin-balance-badge';
         balEl.id = 'perk-coin-balance';
-        balEl.innerHTML = `<span class="coin-icon">🪙</span> <span class="coin-amount">${balance}</span>`;
+        balEl.innerHTML = `<span class="coin-icon">🪙</span> <span class="coin-amount">${balance ?? '—'}</span>`;
         wrapper.appendChild(balEl);
 
         // Action buttons
@@ -321,7 +326,7 @@ class UIManager {
         for (const action of UIManager.COIN_ACTIONS) {
             const btn = document.createElement('button');
             btn.className = 'coin-action-btn';
-            btn.disabled = balance < action.cost;
+            btn.disabled = !canAfford(balance, action.cost);
             btn.dataset.actionId = action.id;
             btn.innerHTML = `
                 <span class="coin-action-icon">${action.icon}</span>
@@ -339,11 +344,11 @@ class UIManager {
     /** Update the balance display and button states in-place. */
     _refreshCoinUI(newBalance) {
         const amountEl = document.querySelector('#perk-coin-balance .coin-amount');
-        if (amountEl) amountEl.textContent = newBalance;
+        if (amountEl) amountEl.textContent = newBalance ?? '—';
 
         for (const action of UIManager.COIN_ACTIONS) {
             const btn = document.querySelector(`.coin-action-btn[data-action-id="${action.id}"]`);
-            if (btn) btn.disabled = newBalance < action.cost;
+            if (btn) btn.disabled = !canAfford(newBalance, action.cost);
         }
     }
 
@@ -646,8 +651,8 @@ class UIManager {
 
         const balance = await coinService.fetchBalance();
         const g = this.game;
-        const canAffordContinue = balance >= g.CONTINUE_COST;
-        const canAffordBuild = balance >= g.CONTINUE_CHANGE_BUILD_COST;
+        const canAffordContinue = canAfford(balance, g.CONTINUE_COST);
+        const canAffordBuild = canAfford(balance, g.CONTINUE_CHANGE_BUILD_COST);
         const hasPerks = g.perkSystem.getActivePerks().length > 0;
 
         const btn = document.getElementById('go-continue-btn');
@@ -665,7 +670,7 @@ class UIManager {
             buildBtn.style.display = hasPerks ? '' : 'none';
         }
         if (balEl) {
-            balEl.textContent = `Your balance: ${balance} coins`;
+            balEl.textContent = balance === null ? 'Your balance could not be loaded' : `Your balance: ${balance} coins`;
             balEl.className = canAffordContinue ? 'continue-balance' : 'continue-balance insufficient';
         }
     }

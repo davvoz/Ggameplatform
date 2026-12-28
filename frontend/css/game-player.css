@@ -14,63 +14,6 @@
     flex-direction: column;
 }
 
-.player-header {
-    background: var(--background-light);
-    padding: var(--spacing-md);
-    align-items: center;
-    justify-content: space-between;
-    border-bottom: 1px solid var(--border);
-    gap: var(--spacing-md);
-    position: relative;
-    z-index: 3000;
-    min-height: 60px;
-}
-
-.exit-btn {
-    flex-shrink: 0;
-    position: relative;
-    z-index: 3001;
-}
-
-.player-controls {
-    flex-shrink: 0;
-    position: relative;
-    z-index: 3001;
-    display: flex !important;
-    gap: var(--spacing-sm);
-    align-items: center;
-}
-
-.exit-btn,
-.control-btn {
-    padding: var(--spacing-sm) var(--spacing-md);
-    background: #1a1a2e;
-    color: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    font-size: 0.9rem;
-    transition: var(--transition);
-    display: inline-flex !important;
-    align-items: center;
-    gap: 4px;
-    opacity: 1 !important;
-    visibility: visible !important;
-}
-
-.exit-btn:hover,
-.control-btn:hover {
-    background: var(--primary-color);
-    border-color: var(--primary-color);
-    color: var(--background);
-    transform: translateY(-1px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-}
-
-.control-btn:active {
-    transform: translateY(0);
-}
-
 .player-container {
     flex: 1;
     position: relative;
@@ -78,7 +21,8 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    background: #000;
+    /* Around a game that does not fill the area: the page colour */
+    background: var(--lx-ground);
 }
 
 #game-iframe {
@@ -115,10 +59,6 @@
     }
 
     body:has(#game-iframe.is-landscape) .navbar,
-    body:has(#game-iframe.is-landscape) .pwa-install-btn {
-        display: none;
-    }
-
     body:has(#game-iframe.is-landscape) .game-exit {
         display: flex;
         top: max(10px, env(safe-area-inset-top));
@@ -149,10 +89,6 @@
     }
 
     body:has(#game-iframe.is-landscape) .navbar,
-    body:has(#game-iframe.is-landscape) .pwa-install-btn {
-        display: none;
-    }
-
     body:has(#game-iframe.is-landscape) .game-exit {
         display: flex;
         top: max(10px, env(safe-area-inset-top));
@@ -222,21 +158,6 @@
 }
 
 
-.score-display {
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-#current-score {
-    color: var(--primary-color);
-    font-weight: 700;
-}
-
-.game-status {
-    color: var(--text-secondary);
-}
-
 /* iOS Fullscreen Fallback - for Safari that doesn't support Fullscreen API */
 .ios-fullscreen,
 .ios-fullscreen.game-player,
@@ -271,26 +192,6 @@ body.ios-fullscreen-active {
     position: fixed !important;
     width: 100% !important;
     height: 100% !important;
-}
-
-.ios-fullscreen .player-header {
-    position: fixed;
-    top: env(safe-area-inset-top, 0);
-    left: 0;
-    right: 0;
-    z-index: 100000;
-    background: rgba(26, 26, 46, 0.95);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    display: none; /* Hide header in fullscreen for more space */
-}
-
-/* Ensure controls are always visible in iOS fullscreen */
-.ios-fullscreen .player-controls,
-.ios-fullscreen .exit-btn {
-    position: relative;
-    z-index: 100001;
-    pointer-events: auto;
 }
 
 /* Exit fullscreen button overlay for iOS */
@@ -337,28 +238,7 @@ body.ios-fullscreen-active {
 }
 
 
-
 /* XP notification should appear above fullscreen */
 .xp-notification {
     z-index: 99999 !important;
-}
-
-/* Responsive Design */
-@media (max-width: 768px) {
-    .player-header {
-        flex-wrap: wrap;
-        gap: var(--spacing-sm);
-    }
-
-}
-
-@media (max-width: 480px) {
-    .player-controls {
-        flex-wrap: wrap;
-    }
-    
-    .control-btn {
-        font-size: 0.8rem;
-        padding: var(--spacing-xs) var(--spacing-sm);
-    }
 }

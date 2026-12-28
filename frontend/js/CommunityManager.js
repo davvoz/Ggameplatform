@@ -5,6 +5,19 @@ import AuthManager from './auth.js';
 import { getCommunityWS, setCommunityWS, getCurrentCommunityManager } from './state.js';
 import PrivateMessageManager from './PrivateMessageManager.js';
 import { config } from './config.js';
+import { fillMessageText } from './community/markdownDom.js';
+import { toPlainText } from './community/markdown.js';
+import { buildTimeline, continuesGroup, startsNewDay, dayLabel } from './community/chatTimeline.js';
+import { attachComposer, insertAtCursor, isTouchUi } from './community/chatComposer.js';
+import { bindEmojiPicker } from './community/emojiPicker.js';
+import { buildActionBar, bindMessageActions, copyText } from './community/messageActions.js';
+import { showChatNotice } from './community/chatNotice.js';
+import { buildDayDivider, buildTimeLabel, isNearBottom, followLatePictures, jumpToMessage, clip } from './community/chatDom.js';
+
+const MAX_RENDERED = 100;
+
+/** A public chat message as a timeline entry. */
+const toEntry = (message) => ({ sender: message.user_id, time: message.timestamp || message.created_at });
 
 /**
  * CommunityManager
@@ -13,6 +26,40 @@ import { config } from './config.js';
  */
 
 class CommunityManager {
+    // Services
+    communityAPI = null;
+    scrollManager = null;
+    statsRenderer = null;
+    privateMessageManager = null;
+
+    // State
+    messages = [];
+    currentSection = 'chat';
+    isInitialized = false;
+    statsLoaded = false;
+    messagesLoaded = false;
+    stats = {
+        onlineUsers: 0,
+        totalMessages: 0,
+        totalMembers: 0
+    };
+
+    // DOM Elements
+    elements = {};
+
+    // Typing box, emoji grid and message actions (set up in _setupEventListeners)
+    _composer = null;
+    _emojiPicker = null;
+    _messageActions = null;
+
+    // Edit-in-place state
+    _editingMessageId = null;
+    _editingOriginalText = null;
+    _editingElement = null;
+
+    // Reply-to state: { id, username, text } | null
+    _replyTo = null;
+
     /**
      * @param {Object} options Configuration options
      * @param {HTMLElement} options.container - Main container element
@@ -21,35 +68,6 @@ class CommunityManager {
     constructor(options = {}) {
         this.container = options.container;
         this.authManager = options.authManager || AuthManager;
-
-        // Services
-        this.communityAPI = null;
-        this.scrollManager = null;
-        this.statsRenderer = null;
-        this.privateMessageManager = null;
-
-        // State
-        this.messages = [];
-        this.currentSection = 'chat';
-        this.isInitialized = false;
-        this.statsLoaded = false;
-        this.messagesLoaded = false;
-        this.stats = {
-            onlineUsers: 0,
-            totalMessages: 0,
-            totalMembers: 0
-        };
-
-        // DOM Elements
-        this.elements = {};
-
-        // Emoji data
-        this.commonEmojis = [
-            '😀', '😂', '🤣', '😊', '😍', '🥰', '😎', '🤔',
-            '😭', '😱', '🔥', '❤️', '💯', '👍', '👎', '👏',
-            '🎮', '🎯', '🏆', '⭐', '💎', '🚀', '💪', '🙏',
-            '😈', '👀', '🤝', '✌️', '🎉', '🎊', '💥', '⚡'
-        ];
 
         // Bound methods
         this._boundHandlers = {
@@ -62,14 +80,6 @@ class CommunityManager {
             onMessageEdited: this._handleMessageEdited.bind(this),
             onMessageDeleted: this._handleMessageDeleted.bind(this)
         };
-
-        // Edit-in-place state
-        this._editingMessageId = null;
-        this._editingOriginalText = null;
-        this._editingElement = null;
-
-        // Reply-to state
-        this._replyTo = null; // { id, username, text } | null
     }
 
     /**
@@ -161,7 +171,7 @@ class CommunityManager {
         // Check for existing unread PMs → show Messages tab badge
         if (user?.user_id && this.currentSection !== 'messages') {
             const pmBase = config.getApiEndpoint('/api/private-messages');
-            fetch(`${pmBase}/unread-summary?user_id=${encodeURIComponent(user.user_id)}`)
+            fetch(`${pmBase}/unread-summary`)
                 .then(r => r.ok ? r.json() : null)
                 .then(data => {
                     if (data) {
@@ -192,6 +202,8 @@ class CommunityManager {
             chatSection: this.container?.querySelector('.community-chat-section'),
             statsSection: this.container?.querySelector('.community-stats-section'),
             messagesSection: this.container?.querySelector('.community-messages-section'),
+            chatWrapper: this.container?.querySelector('.chat-wrapper'),
+            charCounter: document.getElementById('chatCharCounter'),
 
             // Header
             headerStatus: document.querySelector('.chat-header-status'),
@@ -244,13 +256,11 @@ class CommunityManager {
             });
         });
 
-        // Chat input
+        // Typing box: grows with the text; Enter sends on a computer
         if (this.elements.chatInput) {
-            this.elements.chatInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    this._sendMessage();
-                }
+            this._composer = attachComposer(this.elements.chatInput, {
+                onSend: () => this._sendMessage(),
+                counter: this.elements.charCounter,
             });
         }
 
@@ -262,10 +272,24 @@ class CommunityManager {
         }
 
         // Emoji button
-        if (this.elements.emojiBtn) {
-            this.elements.emojiBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this._toggleEmojiPicker();
+        if (this.elements.emojiBtn && this.elements.chatInput) {
+            this._emojiPicker = bindEmojiPicker({
+                host: this.container.querySelector('.chat-input-area'),
+                trigger: this.elements.emojiBtn,
+                onPick: (emoji) => insertAtCursor(this.elements.chatInput, emoji),
+            });
+        }
+
+        // Reply / Edit / Copy, and jumping to a quoted message
+        if (this.elements.chatMessages) {
+            this._messageActions = bindMessageActions(this.elements.chatMessages, {
+                itemSelector: '.chat-message',
+                bubbleSelector: '.message-bubble',
+                onAction: (action, item) => this._onMessageAction(action, item),
+            });
+            this.elements.chatMessages.addEventListener('click', (e) => {
+                const quote = e.target.closest('.reply-quote');
+                if (quote) jumpToMessage(this.elements.chatMessages, quote.dataset.replyTo);
             });
         }
 
@@ -309,6 +333,7 @@ class CommunityManager {
             this.elements.chatMessagesArea.addEventListener('scroll', () => {
                 this._handleScroll();
             });
+            followLatePictures(this.elements.chatMessagesArea);
         }
 
         // Private Messages notifications → show/update/hide badge on Messages tab
@@ -383,17 +408,38 @@ class CommunityManager {
         }
     }
 
-    renderNewMessage(message) {
-        const messageEl = this._renderMessage(message, 0);
-        if (messageEl && this.elements.chatMessages) {
-            this.elements.chatMessages.appendChild(messageEl);
 
-            // Remove excess messages from DOM (oldest first)
-            while (this.elements.chatMessages.children.length > 100) {
-                this.elements.chatMessages.firstChild.remove();
-            }
+    /**
+     * Append one live message: under a new day divider when the day changed,
+     * joined to the run above when the same person wrote it moments ago.
+     * @param {Object} message
+     */
+    renderNewMessage(message) {
+        const list = this.elements.chatMessages;
+        if (!list) return;
+        list.querySelector(':scope > .chat-empty-state')?.remove();
+
+        const prev = this.messages.at(-2);
+        const entry = toEntry(message);
+        const prevEntry = prev ? toEntry(prev) : undefined;
+        if (startsNewDay(prevEntry, entry)) list.appendChild(buildDayDivider(dayLabel(entry)));
+        const grouped = continuesGroup(prevEntry, entry);
+        if (grouped) [...list.querySelectorAll('.chat-message')].at(-1)?.classList.remove('is-last');
+        list.appendChild(this._renderMessage(message, { first: !grouped, last: true }));
+        this._trimRenderedMessages();
+    }
+
+    /** Keep the newest MAX_RENDERED messages in the DOM, with no orphan day divider on top. */
+    _trimRenderedMessages() {
+        const list = this.elements.chatMessages;
+        const rendered = list.querySelectorAll('.chat-message');
+        for (let i = 0; i < rendered.length - MAX_RENDERED; i++) rendered[i].remove();
+        while (list.firstElementChild?.classList.contains('chat-day')
+            && !list.firstElementChild.nextElementSibling?.classList.contains('chat-message')) {
+            list.firstElementChild.remove();
         }
     }
+
 
     /**
      * Check if scroll is near bottom
@@ -401,9 +447,7 @@ class CommunityManager {
      * @returns {boolean}
      */
     _isNearBottom() {
-        if (!this.elements.chatMessagesArea) return true;
-        const area = this.elements.chatMessagesArea;
-        return area.scrollHeight - area.scrollTop - area.clientHeight < 100;
+        return this.elements.chatMessagesArea ? isNearBottom(this.elements.chatMessagesArea, 100) : true;
     }
 
     /**
@@ -461,9 +505,8 @@ class CommunityManager {
     /**
      * Handle WebSocket error
      * @private
-     * @param {Error} error
      */
-    _handleError(error) {
+    _handleError() {
         this._updateConnectionStatus('disconnected', 'Connection error');
     }
 
@@ -556,21 +599,6 @@ class CommunityManager {
     }
 
     /**
-     * Simple hash code for consistent avatar colors
-     * @private
-     * @param {string} str
-     * @returns {number}
-     */
-    _hashCode(str) {
-        let hash = 0;
-        for (let i = 0; i < str.length; i++) {
-            hash = ((hash << 5) - hash) + str.codePointAt(i);
-            hash = Math.trunc(hash);
-        }
-        return hash;
-    }
-
-    /**
      * Scroll to bottom of messages
      * @private
      */
@@ -581,17 +609,13 @@ class CommunityManager {
         }
     }
 
+
     /**
      * Handle scroll events for FAB visibility
      * @private
      */
     _handleScroll() {
-        if (!this.elements.chatMessagesArea) return;
-
-        const area = this.elements.chatMessagesArea;
-        const isNearBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 100;
-
-        if (isNearBottom) {
+        if (this._isNearBottom()) {
             this._hideScrollFab();
         } else {
             this._showScrollFab();
@@ -624,15 +648,6 @@ class CommunityManager {
         this._newMessagesCount = 0;
     }
 
-    /**
-     * Update character count display (no longer shown in new UI but kept for validation)
-     * @private
-     * @param {number} count
-     */
-    _updateCharCount(count) {
-        // Character count is not shown in new minimal UI
-        // But we still validate message length in _sendMessage
-    }
 
     /**
      * Send a message
@@ -653,43 +668,50 @@ class CommunityManager {
             return;
         }
 
-        // Send through API
+        // Sent now, or queued and sent by the API as soon as it reconnects
         const sent = this.communityAPI.sendMessage(text, {
             imageUrl: isGif ? null : mediaUrl,
             gifUrl: isGif ? mediaUrl : null,
             replyToId: this._replyTo?.id || null
         });
 
+        // Clear either way: a queued message is on its way, and pressing
+        // Send again would post it twice
+        this._composer?.reset();
+        this._removeMediaPreview();
+        this._clearReplyTo();
         if (sent) {
-            this.elements.chatInput.value = '';
-            this._removeMediaPreview();
-            this._clearReplyTo();
             this._scrollToBottom();
         } else {
-            this._showNotification('Message queued - waiting for connection', 'warning');
+            this._showNotification('Not connected. Your message will be sent when the chat reconnects.', 'warning');
         }
     }
+
 
     /**
      * Render a single message
      * @private
      * @param {Object} message
-     * @param {number} index
+     * @param {{ first?: boolean, last?: boolean }} [group] - place in a run of messages
      * @returns {HTMLElement}
      */
-    _renderMessage(message, index) {
+    _renderMessage(message, { first = true, last = true } = {}) {
         const user = this.authManager?.getUser();
         const isOwnMessage = message.user_id === user?.user_id;
         const username = message.username || 'Anonymous';
         const userId = message.user_id || '';
 
         const messageEl = document.createElement('div');
-        messageEl.className = `chat-message ${isOwnMessage ? 'own-message' : ''}`;
+        messageEl.className = 'chat-message';
+        messageEl.classList.toggle('own-message', isOwnMessage);
+        messageEl.classList.toggle('is-first', first);
+        messageEl.classList.toggle('is-last', last);
         messageEl.dataset.msgId = message.id;
 
         messageEl.appendChild(this._buildMessageAvatar(message, username, userId));
-        messageEl.appendChild(this._buildMessageBubble(message, isOwnMessage, username));
-        this._bindMessageEvents(messageEl, message, username, isOwnMessage);
+        messageEl.appendChild(this._buildMessageBubble(message, username));
+        messageEl.appendChild(buildActionBar({ canEdit: isOwnMessage && Boolean(message.text), canCopy: Boolean(message.text) }));
+        this._bindMessageEvents(messageEl);
 
         return messageEl;
     }
@@ -717,9 +739,8 @@ class CommunityManager {
         return avatarDiv;
     }
 
-    _buildMessageBubble(message, isOwnMessage, username) {
-        const time = this._formatTime(message.timestamp || message.created_at);
 
+    _buildMessageBubble(message, username) {
         const bubble = document.createElement('div');
         bubble.className = 'message-bubble';
 
@@ -737,120 +758,75 @@ class CommunityManager {
         if (message.text) {
             const textDiv = document.createElement('div');
             textDiv.className = 'message-text';
-            textDiv.appendChild(this._processMessageText(message.text));
-            bubble.appendChild(textDiv);
+            bubble.appendChild(fillMessageText(textDiv, message.text));
         }
 
-        if (message.image_url) {
+        for (const [url, className, alt] of [[message.image_url, 'message-image', 'Shared image'], [message.gif_url, 'message-gif', 'GIF']]) {
+            if (!url) continue;
             const img = document.createElement('img');
-            img.className = 'message-image';
-            img.src = message.image_url;
-            img.alt = 'Shared image';
+            img.className = className;
+            img.src = url;
+            img.alt = alt;
             img.loading = 'lazy';
             img.dataset.lightbox = 'true';
             bubble.appendChild(img);
         }
 
-        if (message.gif_url) {
-            const gif = document.createElement('img');
-            gif.className = 'message-gif';
-            gif.src = message.gif_url;
-            gif.alt = 'GIF';
-            gif.loading = 'lazy';
-            gif.dataset.lightbox = 'true';
-            bubble.appendChild(gif);
-        }
-
-        bubble.appendChild(this._buildMessageFooter(message, isOwnMessage, time));
+        bubble.appendChild(this._buildMessageFooter(message));
         return bubble;
     }
+
 
     _buildReplyQuote(message) {
         if (!message.reply_to_id || !message.reply_to_username) return null;
 
-        const replyQuote = document.createElement('div');
+        const replyQuote = document.createElement('button');
+        replyQuote.type = 'button';
         replyQuote.className = 'reply-quote';
+        replyQuote.dataset.replyTo = message.reply_to_id;
+        replyQuote.title = 'Show the original message';
 
         const replyQuoteUsername = document.createElement('span');
         replyQuoteUsername.className = 'reply-quote-username';
         replyQuoteUsername.textContent = message.reply_to_username;
         replyQuote.appendChild(replyQuoteUsername);
 
-        if (message.reply_to_text) {
+        const plain = toPlainText(message.reply_to_text || '');
+        if (plain) {
             const replyQuoteText = document.createElement('span');
             replyQuoteText.className = 'reply-quote-text';
-            replyQuoteText.textContent = message.reply_to_text.length > 80
-                ? message.reply_to_text.slice(0, 80) + '…'
-                : message.reply_to_text;
+            replyQuoteText.textContent = clip(plain);
             replyQuote.appendChild(replyQuoteText);
         }
-
-        replyQuote.addEventListener('click', () => {
-            const target = this.elements.chatMessages?.querySelector(`[data-msg-id="${String(message.reply_to_id)}"]`);
-            if (target) {
-                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                target.classList.add('message-highlighted');
-                setTimeout(() => target.classList.remove('message-highlighted'), 1500);
-            }
-        });
 
         return replyQuote;
     }
 
-    _buildMessageFooter(message, isOwnMessage, time) {
+
+    _buildMessageFooter(message) {
         const footer = document.createElement('div');
         footer.className = 'message-footer';
 
-        const replyBtnEl = document.createElement('button');
-        replyBtnEl.className = 'message-reply-btn';
-        replyBtnEl.title = 'Reply';
-        replyBtnEl.setAttribute('aria-label', 'Reply to message');
-        replyBtnEl.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>';
-        footer.appendChild(replyBtnEl);
-
-        if (isOwnMessage && message.text) {
-            const editBtnEl = document.createElement('button');
-            editBtnEl.className = 'message-edit-btn';
-            editBtnEl.title = 'Edit message';
-            editBtnEl.setAttribute('aria-label', 'Edit message');
-            editBtnEl.textContent = '✏️';
-            footer.appendChild(editBtnEl);
-        }
-
         if (message.is_edited) {
-            const editedSpan = document.createElement('span');
-            editedSpan.className = 'message-edited-label';
-            editedSpan.textContent = 'edited';
-            footer.appendChild(editedSpan);
+            footer.appendChild(this._buildEditedLabel());
         }
-
-        const timeSpan = document.createElement('span');
-        timeSpan.className = 'message-time';
-        timeSpan.textContent = time;
-        footer.appendChild(timeSpan);
-
+        footer.appendChild(buildTimeLabel('message-time', message.timestamp || message.created_at));
         return footer;
     }
 
-    _bindMessageEvents(messageEl, message, username, isOwnMessage) {
+    _buildEditedLabel() {
+        const editedSpan = document.createElement('span');
+        editedSpan.className = 'message-edited-label';
+        editedSpan.textContent = 'edited';
+        return editedSpan;
+    }
+
+
+    _bindMessageEvents(messageEl) {
         const avatarEl = messageEl.querySelector('.message-avatar--clickable');
         if (avatarEl) {
             this._bindAvatarNavigation(avatarEl);
         }
-
-        if (isOwnMessage && message.text) {
-            const btn = messageEl.querySelector('.message-edit-btn');
-            btn?.addEventListener('click', (e) => {
-                e.stopPropagation();
-                this._startEditMessage(messageEl, message.id, message.text);
-            });
-        }
-
-        const replyBtn = messageEl.querySelector('.message-reply-btn');
-        replyBtn?.addEventListener('click', (e) => {
-            e.stopPropagation();
-            this._setReplyTo({ id: message.id, username, text: message.text || '' });
-        });
 
         const images = messageEl.querySelectorAll('[data-lightbox="true"]');
         images.forEach(img => {
@@ -858,9 +834,30 @@ class CommunityManager {
         });
     }
 
+    /**
+     * Reply / Edit / Copy chosen on a message.
+     * @private
+     * @param {string} action
+     * @param {HTMLElement} item - the .chat-message element
+     */
+    _onMessageAction(action, item) {
+        const message = this.messages.find(m => String(m.id) === item.dataset.msgId);
+        if (!message) return;
+        if (action === 'reply') {
+            this._setReplyTo({ id: message.id, username: message.username || 'Anonymous', text: message.text || '' });
+        } else if (action === 'edit') {
+            this._startEditMessage(item, message.id);
+        } else if (action === 'copy') {
+            void copyText(message.text || '').then((ok) => {
+                this._showNotification(ok ? 'Copied' : 'Could not copy', ok ? 'info' : 'error');
+            });
+        }
+    }
+
     // ========================================================================
     // Reply-to
     // ========================================================================
+
 
     _setReplyTo({ id, username, text }) {
         this._replyTo = { id, username, text };
@@ -868,7 +865,7 @@ class CommunityManager {
             this.elements.replyPreviewUsername.textContent = username;
         }
         if (this.elements.replyPreviewText) {
-            this.elements.replyPreviewText.textContent = text.length > 80 ? text.slice(0, 80) + '…' : text;
+            this.elements.replyPreviewText.textContent = clip(toPlainText(text));
         }
         if (this.elements.replyPreviewBar) {
             this.elements.replyPreviewBar.style.display = 'flex';
@@ -887,140 +884,111 @@ class CommunityManager {
     // Message Editing
     // ========================================================================
 
+
+    /**
+     * A moderator removed a message: drop it and lay the chat out again,
+     * so runs and day dividers stay right. The reading position is kept.
+     * @private
+     * @param {{ message_id: string }} data
+     */
+    _handleMessageDeleted(data) {
+        const { message_id } = data;
+        this.messages = this.messages.filter(m => m.id !== message_id);
+
+        if (this._editingMessageId === message_id) {
+            this._finishEditUI();
+        }
+
+        const area = this.elements.chatMessagesArea;
+        const scrollTop = area?.scrollTop ?? 0;
+        this._renderAllMessages({ keepScroll: true });
+        if (area) area.scrollTop = scrollTop;
+    }
+
+
     /**
      * Handle a message_edited broadcast from the server.
      * Updates the in-memory array and the live DOM element for all clients.
      * @private
      * @param {{ message_id: string, text: string, is_edited: boolean, edited_at: number }} data
      */
-    _handleMessageDeleted(data) {
-        const { message_id } = data;
+    _handleMessageEdited(data) {
+        const { message_id, text, is_edited, edited_at } = data;
 
-        // Remove from in-memory list
-        this.messages = this.messages.filter(m => m.id !== message_id);
+        const msg = this.messages.find(m => m.id === message_id);
+        if (msg) {
+            Object.assign(msg, { text, is_edited, edited_at });
+        }
 
-        // If the user was editing this message, cancel edit mode
+        // The textarea has replaced .message-text: put the text back first
         if (this._editingMessageId === message_id) {
             this._finishEditUI();
         }
 
-        // Remove from DOM with a brief fade-out
-        const msgEl = this.elements.chatMessages?.querySelector(`[data-msg-id="${CSS.escape(message_id)}"]`);
-        if (msgEl) {
-            msgEl.style.transition = 'opacity 0.3s ease';
-            msgEl.style.opacity = '0';
-            setTimeout(() => msgEl.remove(), 300);
-        }
-    }
-
-    _handleMessageEdited(data) {
-        const { message_id, text, is_edited, edited_at } = data;
-
-        // Update in-memory
-        const msg = this.messages.find(m => m.id === message_id);
-        if (msg) {
-            msg.text = text;
-            msg.is_edited = is_edited;
-            msg.edited_at = edited_at;
-        }
-
-        // If the current user was editing this message, restore the DOM first
-        // (the textarea has replaced .message-text, so we must teardown before querying)
-        if (this._editingMessageId === message_id) {
-            this._finishEditUI(text);
-        }
-
-        // Update DOM text for all clients (safe: .message-text is now present)
         const msgEl = this.elements.chatMessages?.querySelector(`[data-msg-id="${CSS.escape(message_id)}"]`);
         if (!msgEl) return;
 
         const textEl = msgEl.querySelector('.message-text');
-        if (textEl) {
-            textEl.replaceChildren(this._processMessageText(text));
-        }
+        if (textEl) fillMessageText(textEl, text);
 
-        // Show "edited" label if not already present
-        if (is_edited) {
-            const footer = msgEl.querySelector('.message-footer');
-            if (footer && !footer.querySelector('.message-edited-label')) {
-                const label = document.createElement('span');
-                label.className = 'message-edited-label';
-                label.textContent = 'edited';
-                const timeEl = footer.querySelector('.message-time');
-                if (timeEl) {
-                    timeEl.before(label);
-                } else {
-                    footer.appendChild(label);
-                }
-            }
+        const footer = msgEl.querySelector('.message-footer');
+        if (is_edited && footer && !footer.querySelector('.message-edited-label')) {
+            footer.prepend(this._buildEditedLabel());
         }
     }
 
+
     /**
-     * Enter edit mode for a message bubble.
+     * Enter edit mode for a message bubble: the markdown as typed, in a textarea.
      * @private
      * @param {HTMLElement} messageEl
      * @param {string} messageId
-     * @param {string} currentText
      */
-    _startEditMessage(messageEl, messageId, currentText) {
+    _startEditMessage(messageEl, messageId) {
         if (this._editingMessageId) {
             this._cancelEdit();
         }
-
-        this._editingMessageId = messageId;
-        this._editingOriginalText = currentText;
-        this._editingElement = messageEl;
-
+        const message = this.messages.find(m => m.id === messageId);
         const bubble = messageEl.querySelector('.message-bubble');
         const textEl = bubble?.querySelector('.message-text');
-        if (!textEl || !bubble) return;
+        if (!message || !textEl) return;
 
-        // Replace text div with a textarea
+        this._editingMessageId = messageId;
+        this._editingOriginalText = message.text || '';
+        this._editingElement = messageEl;
+        messageEl.classList.add('is-editing');
+
         const textarea = document.createElement('textarea');
         textarea.className = 'message-edit-input';
-        textarea.value = currentText;
-        textarea.rows = Math.min(5, Math.max(1, Math.ceil(currentText.length / 40)));
+        textarea.value = this._editingOriginalText;
+        textarea.maxLength = 500;
+        textarea.rows = Math.min(5, Math.max(1, Math.ceil(textarea.value.length / 40)));
         textEl.replaceWith(textarea);
         textarea.focus();
         textarea.setSelectionRange(textarea.value.length, textarea.value.length);
 
-        // Replace edit button with save/cancel actions inside the footer
-        const editBtn = bubble.querySelector('.message-edit-btn');
-        if (editBtn) editBtn.style.display = 'none';
-
-        const footer = bubble.querySelector('.message-footer');
-        if (footer) {
-            const actions = document.createElement('div');
-            actions.className = 'message-edit-actions';
-
-            const saveBtn = document.createElement('button');
-            saveBtn.className = 'message-edit-save';
-            saveBtn.textContent = 'Save';
-            saveBtn.addEventListener('click', () => {
-                this._submitEditMessage(messageId, textarea.value);
-            });
-            actions.appendChild(saveBtn);
-
-            const cancelBtn = document.createElement('button');
-            cancelBtn.className = 'message-edit-cancel';
-            cancelBtn.textContent = 'Cancel';
-            cancelBtn.addEventListener('click', () => {
-                this._cancelEdit();
-            });
-            actions.appendChild(cancelBtn);
-
-            footer.prepend(actions);
-        }
-
+        const actions = document.createElement('div');
+        actions.className = 'message-edit-actions';
+        const saveBtn = document.createElement('button');
+        saveBtn.type = 'button';
+        saveBtn.className = 'message-edit-save';
+        saveBtn.textContent = 'Save';
+        saveBtn.addEventListener('click', () => this._submitEditMessage(messageId, textarea.value));
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'message-edit-cancel';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', () => this._cancelEdit());
+        actions.append(saveBtn, cancelBtn);
+        bubble.querySelector('.message-footer')?.prepend(actions);
         bubble.classList.add('message-bubble--editing');
 
-        // Keyboard shortcuts: Enter to save, Escape to cancel
+        // Enter saves on a computer, Escape cancels
         textarea.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 e.preventDefault();
                 this._cancelEdit();
-            } else if (e.key === 'Enter' && !e.shiftKey) {
+            } else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !isTouchUi()) {
                 e.preventDefault();
                 this._submitEditMessage(messageId, textarea.value);
             }
@@ -1063,38 +1031,33 @@ class CommunityManager {
         this._finishEditUI();
     }
 
+
     /**
-     * Tear down the edit-mode UI regardless of outcome.
+     * Leave edit mode, showing the message as it now is.
      * @private
-     * @param {string|null} confirmedText - When provided, renders this text instead of the original.
      */
-    _finishEditUI(confirmedText = null) {
+    _finishEditUI() {
         const messageEl = this._editingElement;
-        const textToRender = confirmedText ?? this._editingOriginalText;
+        const message = this.messages.find(m => m.id === this._editingMessageId);
 
         this._editingMessageId = null;
         this._editingOriginalText = null;
         this._editingElement = null;
 
         if (!messageEl) return;
+        messageEl.classList.remove('is-editing');
 
         const bubble = messageEl.querySelector('.message-bubble');
         const textarea = bubble?.querySelector('.message-edit-input');
-
         if (textarea) {
             const textEl = document.createElement('div');
             textEl.className = 'message-text';
-            textEl.appendChild(this._processMessageText(textToRender || ''));
-            textarea.replaceWith(textEl);
+            textarea.replaceWith(fillMessageText(textEl, message?.text || ''));
         }
-
         bubble?.querySelector('.message-edit-actions')?.remove();
-
-        const editBtn = bubble?.querySelector('.message-edit-btn');
-        if (editBtn) editBtn.style.display = '';
-
         bubble?.classList.remove('message-bubble--editing');
     }
+
 
     /**
      * Open image lightbox
@@ -1102,19 +1065,16 @@ class CommunityManager {
      * @param {string} imageUrl
      */
     _openLightbox(imageUrl) {
-        // Remove existing lightbox
-        let lightbox = document.querySelector('.image-lightbox');
-        if (lightbox) {
-            lightbox.remove();
-        }
+        document.querySelector('.image-lightbox')?.remove();
 
-        // Create lightbox
-        lightbox = document.createElement('div');
-        lightbox.className = 'image-lightbox';
+        const lightbox = document.createElement('div');
+        lightbox.className = 'image-lightbox active';
 
         const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
         closeBtn.className = 'image-lightbox-close';
         closeBtn.title = 'Close';
+        closeBtn.setAttribute('aria-label', 'Close');
         closeBtn.textContent = '✕';
         lightbox.appendChild(closeBtn);
 
@@ -1123,56 +1083,42 @@ class CommunityManager {
         lbImg.alt = 'Full size image';
         lightbox.appendChild(lbImg);
 
-        // Close on click
-        lightbox.addEventListener('click', (e) => {
-            if (e.target === lightbox || e.target.classList.contains('image-lightbox-close')) {
-                lightbox.classList.remove('active');
-                setTimeout(() => lightbox.remove(), 300);
-            }
-        });
-
-        // Close on ESC
-        const handleEsc = (e) => {
-            if (e.key === 'Escape') {
-                lightbox.classList.remove('active');
-                setTimeout(() => lightbox.remove(), 300);
-                document.removeEventListener('keydown', handleEsc);
-            }
+        const close = () => {
+            lightbox.remove();
+            document.removeEventListener('keydown', handleEsc);
         };
-        document.addEventListener('keydown', handleEsc);
-
-        document.body.appendChild(lightbox);
-
-        // Trigger animation
-        requestAnimationFrame(() => {
-            lightbox.classList.add('active');
+        const handleEsc = (e) => {
+            if (e.key === 'Escape') close();
+        };
+        lightbox.addEventListener('click', (e) => {
+            if (e.target === lightbox || e.target === closeBtn) close();
         });
+        document.addEventListener('keydown', handleEsc);
+        document.body.appendChild(lightbox);
     }
+
 
     /**
-     * Render all messages
+     * Render all messages, with day dividers and runs
      * @private
+     * @param {{ keepScroll?: boolean }} [options] - leave the scroll position alone
      */
-    _renderAllMessages() {
+    _renderAllMessages({ keepScroll = false } = {}) {
         if (!this.elements.chatMessages) return;
 
-        this.elements.chatMessages.replaceChildren();
-
         const fragment = document.createDocumentFragment();
+        for (const item of buildTimeline(this.messages.map(toEntry))) {
+            fragment.appendChild(item.kind === 'day'
+                ? buildDayDivider(item.label)
+                : this._renderMessage(this.messages[item.index], item));
+        }
+        this.elements.chatMessages.replaceChildren(fragment);
 
-        // Render in chronological order (oldest first)
-        this.messages.forEach((message, index) => {
-            const messageEl = this._renderMessage(message, index);
-            fragment.appendChild(messageEl);
-        });
-
-        this.elements.chatMessages.appendChild(fragment);
-
-        // Scroll to bottom after loading history
-        requestAnimationFrame(() => {
-            this._scrollToBottom();
-        });
+        if (!keepScroll) {
+            requestAnimationFrame(() => this._scrollToBottom());
+        }
     }
+
 
     /**
      * Show empty state when no messages
@@ -1184,11 +1130,6 @@ class CommunityManager {
         const emptyState = document.createElement('div');
         emptyState.className = 'chat-empty-state';
 
-        const emptyIcon = document.createElement('div');
-        emptyIcon.className = 'empty-icon';
-        emptyIcon.textContent = '💬';
-        emptyState.appendChild(emptyIcon);
-
         const emptyTitle = document.createElement('h3');
         emptyTitle.textContent = 'No messages yet';
         emptyState.appendChild(emptyTitle);
@@ -1198,38 +1139,6 @@ class CommunityManager {
         emptyState.appendChild(emptyDesc);
 
         this.elements.chatMessages.replaceChildren(emptyState);
-    }
-
-    /**
-     * Process message text for links and formatting
-     * @private
-     * @param {string} text
-     * @returns {DocumentFragment}
-     */
-    _processMessageText(text) {
-        const fragment = document.createDocumentFragment();
-        const urlRegex = /(https?:\/\/[^\s<]+)/gi;
-        let lastIndex = 0;
-        let match;
-
-        while ((match = urlRegex.exec(text)) !== null) {
-            if (match.index > lastIndex) {
-                fragment.appendChild(document.createTextNode(text.substring(lastIndex, match.index)));
-            }
-            const a = document.createElement('a');
-            a.href = match[1];
-            a.target = '_blank';
-            a.rel = 'noopener noreferrer';
-            a.textContent = match[1];
-            fragment.appendChild(a);
-            lastIndex = urlRegex.lastIndex;
-        }
-
-        if (lastIndex < text.length) {
-            fragment.appendChild(document.createTextNode(text.substring(lastIndex)));
-        }
-
-        return fragment;
     }
 
     /**
@@ -1255,130 +1164,6 @@ class CommunityManager {
                 navigate();
             }
         });
-    }
-
-    /**
-     * Escape HTML to prevent XSS
-     * @private
-     * @param {string} text
-     * @returns {string}
-     */
-    _escapeHtml(text) {
-        return String(text)
-            .replaceAll('&', '&amp;')
-            .replaceAll('<', '&lt;')
-            .replaceAll('>', '&gt;')
-            .replaceAll('"', '&quot;')
-            .replaceAll("'", '&#039;');
-    }
-
-    /**
-     * Format timestamp to relative or absolute time
-     * @private
-     * @param {number|string} timestamp
-     * @returns {string}
-     */
-    _formatTime(timestamp) {
-        if (!timestamp) return '';
-
-        const date = new Date(timestamp);
-        const now = new Date();
-        const diff = now - date;
-
-        // Less than 1 minute
-        if (diff < 60000) {
-            return 'Just now';
-        }
-
-        // Less than 1 hour
-        if (diff < 3600000) {
-            const minutes = Math.floor(diff / 60000);
-            return `${minutes}m ago`;
-        }
-
-        // Less than 24 hours
-        if (diff < 86400000) {
-            const hours = Math.floor(diff / 3600000);
-            return `${hours}h ago`;
-        }
-
-        // More than 24 hours - show date
-        return date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    }
-
-    /**
-     * Toggle emoji picker
-     * @private
-     */
-    _toggleEmojiPicker() {
-        let picker = document.querySelector('.emoji-picker-container');
-
-        if (!picker) {
-            // Create emoji picker
-            picker = document.createElement('div');
-            picker.className = 'emoji-picker-container';
-
-            const grid = document.createElement('div');
-            grid.className = 'emoji-grid';
-
-            this.commonEmojis.forEach(emoji => {
-                const btn = document.createElement('button');
-                btn.className = 'emoji-btn';
-                btn.textContent = emoji;
-                btn.addEventListener('click', () => {
-                    this._insertEmoji(emoji);
-                });
-                grid.appendChild(btn);
-            });
-
-            picker.appendChild(grid);
-
-            // Position relative to input area
-            const inputArea = document.querySelector('.chat-input-area');
-            if (inputArea) {
-                inputArea.style.position = 'relative';
-                inputArea.appendChild(picker);
-            }
-        }
-
-        const isNowActive = !picker.classList.contains('active');
-        picker.classList.toggle('active');
-
-        // Register click-outside handler when opening
-        if (isNowActive) {
-            setTimeout(() => {
-                const closeHandler = (e) => {
-                    if (!picker.contains(e.target) && !this.elements.emojiBtn.contains(e.target)) {
-                        picker.classList.remove('active');
-                        document.removeEventListener('click', closeHandler);
-                    }
-                };
-                document.addEventListener('click', closeHandler);
-            }, 10);
-        }
-    }
-
-    /**
-     * Insert emoji at cursor position
-     * @private
-     * @param {string} emoji
-     */
-    _insertEmoji(emoji) {
-        if (!this.elements.chatInput) return;
-
-        const input = this.elements.chatInput;
-        const start = input.selectionStart;
-        const end = input.selectionEnd;
-        const text = input.value;
-
-        input.value = text.substring(0, start) + emoji + text.substring(end);
-        input.selectionStart = input.selectionEnd = start + emoji.length;
-        input.focus();
     }
 
     /**
@@ -1463,7 +1248,7 @@ class CommunityManager {
                 this.elements.mediaPreviewImg.src = url;
             }
             if (this.elements.mediaPreviewName) {
-                this.elements.mediaPreviewName.textContent = `${isGif ? '🎬 ' : '🖼️ '}${filename}`;
+                this.elements.mediaPreviewName.textContent = filename;
             }
         }
 
@@ -1489,63 +1274,16 @@ class CommunityManager {
         }
     }
 
+
     /**
-     * Show a notification toast
+     * A short line above the typing box
      * @private
      * @param {string} message
      * @param {string} type - 'info', 'success', 'warning', 'error'
      */
     _showNotification(message, type = 'info') {
-        // Create toast element
-        const toast = document.createElement('div');
-        toast.className = `chat-toast chat-toast-${this._escapeHtml(type)}`;
-        const toastMsg = document.createElement('span');
-        toastMsg.className = 'toast-message';
-        toastMsg.textContent = message;
-        toast.appendChild(toastMsg);
-
-        // Add styles if not present
-        if (!document.querySelector('#toast-styles')) {
-            const styles = document.createElement('style');
-            styles.id = 'toast-styles';
-            styles.textContent = `
-                .chat-toast {
-                    position: fixed;
-                    bottom: 120px;
-                    left: 50%;
-                    transform: translateX(-50%) translateY(20px);
-                    padding: 12px 24px;
-                    border-radius: 8px;
-                    font-size: 0.9rem;
-                    z-index: 9999;
-                    opacity: 0;
-                    transition: all 0.3s ease;
-                    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-                }
-                .chat-toast.show {
-                    opacity: 1;
-                    transform: translateX(-50%) translateY(0);
-                }
-                .chat-toast-info { background: var(--primary-color); color: white; }
-                .chat-toast-success { background: var(--success); color: white; }
-                .chat-toast-warning { background: var(--warning); color: #000; }
-                .chat-toast-error { background: var(--error); color: white; }
-            `;
-            document.head.appendChild(styles);
-        }
-
-        document.body.appendChild(toast);
-
-        // Trigger animation
-        requestAnimationFrame(() => {
-            toast.classList.add('show');
-        });
-
-        // Remove after delay
-        setTimeout(() => {
-            toast.classList.remove('show');
-            setTimeout(() => toast.remove(), 300);
-        }, 3000);
+        const tone = type === 'error' || type === 'warning' ? 'error' : 'info';
+        showChatNotice(this.elements.chatWrapper, message, tone);
     }
 
     // ========================================================================
@@ -1631,17 +1369,18 @@ class CommunityManager {
 
         // Lazy-load stats on first switch
         if (section === 'stats' && !this.statsLoaded) {
-            this._initStats();
+            void this._initStats();
         }
 
         // Lazy-load private messages on first switch
         if (section === 'messages' && !this.messagesLoaded) {
-            this._initPrivateMessages();
+            void this._initPrivateMessages();
         }
 
-        // Switching to messages → clear messages tab badge
+        // Switching to messages → clear messages tab badge; an open conversation is read now
         if (section === 'messages') {
             this._hideMessagesTabBadge();
+            this.privateMessageManager?.onShown();
         }
 
         // Switching to chat → clear the tab badge and mark messages as seen
@@ -1706,6 +1445,7 @@ class CommunityManager {
         }
     }
 
+
     /**
      * Build a DOM error block element
      * @private
@@ -1715,11 +1455,6 @@ class CommunityManager {
     _buildErrorBlock(text) {
         const wrapper = document.createElement('div');
         wrapper.className = 'cs-error';
-
-        const icon = document.createElement('span');
-        icon.className = 'cs-error-icon';
-        icon.textContent = '⚠️';
-        wrapper.appendChild(icon);
 
         const p = document.createElement('p');
         p.textContent = text;
@@ -1746,7 +1481,7 @@ class CommunityManager {
                 // Schedule a global WS boot so badge notifications resume
                 setTimeout(() => {
                     if (!getCurrentCommunityManager()) {
-                        bootCommunityWS();
+                        void bootCommunityWS();
                     }
                 }, 100);
             } else {
@@ -1755,6 +1490,13 @@ class CommunityManager {
             }
             this.communityAPI = null;
         }
+
+        // Typing box listeners live on the template, which stays; the action and emoji listeners go
+        this._messageActions?.destroy();
+        this._emojiPicker?.close();
+        this._messageActions = null;
+        this._emojiPicker = null;
+        this._composer = null;
 
         // Destroy scroll manager
         if (this.scrollManager) {

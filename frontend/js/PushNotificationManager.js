@@ -224,26 +224,6 @@ class PushNotificationManager {
     }
 
     /**
-     * Send a test notification to the current user
-     * @param {string} userId - The user ID
-     * @returns {Promise<Object>} Test result
-     */
-    async sendTestNotification(userId) {
-
-        const response = await fetch(`${API_BASE_URL}/push/test/${userId}`, {
-            method: 'POST'
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.detail || 'Test notification failed');
-        }
-
-        return await response.json();
-
-    }
-
-    /**
      * Convert VAPID public key from base64 URL to Uint8Array
      * @private
      */

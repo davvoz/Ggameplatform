@@ -10,6 +10,8 @@ import requests
 from datetime import datetime, timezone, timedelta
 from typing import Dict, Optional
 
+from app.steem_signature import signer_public_key
+
 # Nodes tried in order; the first one that answers wins. api.steemit.com alone
 # is a single point of failure (if it rejects the server IP, login breaks).
 STEEM_API_NODES = [
@@ -206,97 +208,78 @@ def resolve_witness_vote_from_memo(username: str, memo: Dict[str, Dict]) -> bool
     return False
 
 
+def _refused(message: str, unavailable: bool = False) -> Dict:
+    """A failed sign-in check; unavailable means that no Steem node answered."""
+    result = {"success": False, "message": message, "account": None}
+    if unavailable:
+        result["unavailable"] = True
+    return result
+
+
+def _check_posting_public_key(username: str, public_key: str, mismatch: str) -> Dict:
+    """Succeeds when public_key is one of the posting keys of the Steem account."""
+    accounts = _rpc("condenser_api.get_accounts", [[username]])
+    if accounts is _RPC_UNAVAILABLE:
+        return _refused(
+            "Steem blockchain is temporarily unreachable. Please try again in a few minutes.",
+            unavailable=True,
+        )
+    account = next((a for a in accounts or [] if a.get("name") == username), None)
+    if not account:
+        return _refused(f"Account '{username}' not found on Steem blockchain")
+    key_auths = account.get("posting", {}).get("key_auths", [])
+    if not key_auths:
+        return _refused("No posting keys found for this account")
+    if all(auth[0] != public_key for auth in key_auths):
+        return _refused(mismatch)
+    return {
+        "success": True,
+        "message": f"Posting key verified successfully for @{username}",
+        "account": account,
+    }
+
+
 def verify_posting_key(username: str, posting_key: str) -> Dict:
     """
-    Verify that a posting key is valid for a given Steem account.
-    This validates the posting key by deriving its public key and comparing
-    with the account's posting authority public keys.
-    
+    Verify that a posting key is valid for a given Steem account: its public
+    key must be one of the account's posting keys.
+
     Args:
         username: Steem username
         posting_key: Private posting key (WIF format, starts with '5')
-        
+
     Returns:
         Dictionary with verification result:
         - success: True if key is valid, False otherwise
         - message: Descriptive message
         - account: Account data if successful
+        - unavailable: True when no Steem node answered
     """
+    if not posting_key or len(posting_key) < 50:
+        return _refused("Invalid posting key format. Keys are typically 51 characters starting with '5'")
     try:
-        # Get account data first
-        print(f"🔍 Verifying posting key for {username}...")
-        accounts = _rpc("condenser_api.get_accounts", [[username]])
-        if accounts is _RPC_UNAVAILABLE:
-            return {
-                "success": False,
-                "unavailable": True,
-                "message": "Steem blockchain is temporarily unreachable. Please try again in a few minutes.",
-                "account": None
-            }
-        account = next((a for a in accounts or [] if a.get("name") == username), None)
-        if not account:
-            return {
-                "success": False,
-                "message": f"Account '{username}' not found on Steem blockchain",
-                "account": None
-            }
-        
-        # Validate posting key format (WIF format starts with '5')
-        if not posting_key or len(posting_key) < 50:
-            print(f"❌ Invalid posting key format for {username}")
-            return {
-                "success": False,
-                "message": "Invalid posting key format. Keys are typically 51 characters starting with '5'",
-                "account": None
-            }
-        
-        # Get the posting authority from account
-        posting_auth = account.get("posting", {})
-        key_auths = posting_auth.get("key_auths", [])
-        print(f"🔑 Found {len(key_auths)} posting keys for account {username}")
-        if not key_auths:
-            print(f"❌ No posting keys found for account {username}")
-            return {
-                "success": False,
-                "message": "No posting keys found for this account",
-                "account": None
-            }
-        
-        
         from beemgraphenebase.account import PrivateKey
-        
-        print(f"🔑 Using beemgraphenebase for key verification")
-        
-        # Create private key object
-        private_key = PrivateKey(posting_key)
-        print(f"🔑 Derived public key: {private_key.pubkey}")
-        # Derive public key in WIF format
-        public_key = str(private_key.pubkey)
-        print(f"🔑 Comparing derived public key with account posting keys...")
-        # Check if this public key matches any of the account's posting keys
-        for auth in key_auths:
-            print(f"🔑 Checking against account posting key: {auth[0]}")
-            if auth[0] == public_key:
-                print(f"✅ Posting key verified successfully for {username}")
-                return {
-                    "success": True,
-                    "message": f"Posting key verified successfully for @{username}",
-                    "account": account
-                }
-        
-        print(f"❌ Posting key does not match this account for {username}")
-        return {
-            "success": False,
-            "message": "Posting key does not match this account. Please verify you are using the correct posting key.",
-            "account": None
-        }       
+        return _check_posting_public_key(
+            username,
+            str(PrivateKey(posting_key).pubkey),
+            "Posting key does not match this account. Please verify you are using the correct posting key.",
+        )
     except Exception as e:
-        print(f"❌ Error verifying posting key for {username}: {e}")
-        return {
-            "success": False,
-            "message": f"Error verifying posting key: {str(e)}",
-            "account": None
-        }
+        print(f"❌ Error verifying posting key for {username}: {type(e).__name__}")
+        return _refused("The posting key could not be read. Please check that you copied all of it.")
+
+
+def verify_signed_message(username: str, message: str, signature: str) -> Dict:
+    """
+    Verify that message was signed (Steem Keychain) with a posting key of the
+    Steem account. Same result as verify_posting_key.
+    """
+    public_key = signer_public_key(message, signature)
+    if not public_key:
+        return _refused("The signature is not valid.")
+    return _check_posting_public_key(
+        username, public_key, f"The signature was not made with the posting key of @{username}."
+    )
 
 
 def get_delegation_amount(username: str) -> float:

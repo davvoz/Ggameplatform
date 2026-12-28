@@ -1,0 +1,260 @@
+/* ========================================
+   Sign-in page (auth.html), Arcade Lounge style.
+   Colours and fonts come from lounge-tokens.css.
+   ======================================== */
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--lx-ground);
+    color: var(--lx-ink);
+    font: 400 15px/1.5 var(--lx-body);
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+}
+
+/* The faint grid at the top of the page: it fades out before the lists and
+   scrolls away with the page */
+body::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 640px;
+    background:
+        linear-gradient(var(--lx-grid) 1px, transparent 1px) center top / 48px 48px,
+        linear-gradient(90deg, var(--lx-grid) 1px, transparent 1px) center top / 48px 48px;
+    mask-image: linear-gradient(#000 25%, transparent);
+    pointer-events: none;
+}
+
+.si-page {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    max-width: 420px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: max(32px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+}
+
+/* Logo, name, one line */
+.si-hero {
+    margin-bottom: 24px;
+    text-align: center;
+}
+
+.si-logo {
+    display: block;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 16px;
+}
+
+.si-title {
+    margin: 0 0 4px;
+    font: 700 30px var(--lx-head);
+    letter-spacing: -0.5px;
+}
+
+.si-lead {
+    margin: 0;
+    color: var(--lx-muted);
+}
+
+/* Why the player is here, or the account already signed in */
+.si-notice {
+    margin-bottom: 14px;
+    padding: 14px 16px;
+    border: 1px solid rgba(255, 181, 71, 0.35);
+    border-radius: 14px;
+    background: rgba(255, 181, 71, 0.08);
+}
+
+.si-notice-text {
+    margin: 0;
+}
+
+.si-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+/* The card */
+.si-card {
+    padding: 20px;
+    border: 1px solid var(--lx-line);
+    border-radius: 18px;
+    background: var(--lx-surface);
+}
+
+.si-card-title {
+    margin: 0 0 14px;
+    font: 700 20px var(--lx-head);
+}
+
+/* Keychain, posting key, guest */
+.si-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 18px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--lx-ground);
+}
+
+.si-tab {
+    height: 36px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    color: var(--lx-muted);
+    font: 600 14px var(--lx-body);
+    cursor: pointer;
+}
+
+.si-tab:hover {
+    color: var(--lx-ink);
+}
+
+.si-tab[aria-selected="true"] {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+}
+
+.si-panel {
+    display: flex;
+    flex-direction: column;
+}
+
+.si-panel[hidden] {
+    display: none;
+}
+
+.si-text {
+    margin: 0 0 16px;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.si-label {
+    margin-bottom: 6px;
+    color: var(--lx-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.si-input {
+    height: 46px;
+    margin-bottom: 14px;
+    padding: 0 14px;
+    border: 1px solid var(--lx-line);
+    border-radius: 12px;
+    background: var(--lx-ground);
+    color: var(--lx-ink);
+    font: 400 16px var(--lx-body);
+}
+
+.si-input::placeholder {
+    color: var(--lx-dim);
+}
+
+.si-input:focus {
+    border-color: var(--lx-amber);
+    outline: none;
+}
+
+.si-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    margin-top: 4px;
+    padding: 0 18px;
+    border: 1px solid var(--lx-amber);
+    border-radius: 12px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    font: 700 15px var(--lx-body);
+    cursor: pointer;
+}
+
+.si-btn:hover {
+    background: #FFC46B;
+}
+
+.si-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.si-btn--small {
+    height: 38px;
+    margin-top: 0;
+    padding: 0 14px;
+    font-size: 14px;
+}
+
+.si-btn--quiet {
+    border-color: var(--lx-line);
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+}
+
+.si-btn--quiet:hover {
+    background: var(--lx-raised);
+}
+
+.si-tab:focus-visible,
+.si-btn:focus-visible,
+.si-page a:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+/* What is happening after a tap */
+.si-status {
+    margin: 12px 0 0;
+    font-size: 14px;
+}
+
+.si-status:empty {
+    display: none;
+}
+
+.si-status[data-tone="info"] {
+    color: var(--lx-muted);
+}
+
+.si-status[data-tone="success"] {
+    color: var(--lx-mint);
+}
+
+.si-status[data-tone="error"] {
+    color: #FF8A8A;
+}
+
+.si-page a {
+    color: var(--lx-amber);
+}
+
+.si-foot {
+    margin: 18px 0 0;
+    color: var(--lx-dim);
+    font-size: 14px;
+    text-align: center;
+}

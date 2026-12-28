@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional
 
 import jwt
-from fastapi import Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import Cookie, Depends, HTTPException, Request, Response, WebSocket, status
 
 SECRET_KEY = os.getenv("USER_JWT_SECRET_KEY") or os.getenv(
     "JWT_SECRET_KEY", "change-this-to-random-secret-in-production"
@@ -23,6 +23,9 @@ ACCESS_TOKEN_EXPIRE_DAYS = 30
 TOKEN_TYPE = "user_session"
 COOKIE_NAME = "session_token"
 INVALID_SESSION_DETAIL = "Invalid session"
+# Close code of a socket opened without a valid session. The site stops
+# reconnecting when it sees it (js/community/socketCodes.js).
+WS_SESSION_REQUIRED = 4401
 
 
 def create_session_token(user_id: str) -> str:
@@ -85,6 +88,14 @@ def get_current_user_id(
 
 
 CurrentUserId = Annotated[str, Depends(get_current_user_id)]
+
+
+def get_socket_user_id(websocket: WebSocket) -> Optional[str]:
+    """The authenticated user_id of a WebSocket, None without a valid session."""
+    try:
+        return get_current_user_id(websocket.cookies.get(COOKIE_NAME))
+    except HTTPException:
+        return None
 
 
 def require_owner(path_user_id: str, current_user_id: str) -> None:

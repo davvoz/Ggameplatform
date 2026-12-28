@@ -320,13 +320,10 @@
     padding: 10px 12px;
     min-width: 120px;
     height: 64px;
-    /* Gradiente cyan elegante come "Cur8 Games" text */
-    background: linear-gradient(135deg, 
-        rgba(0, 200, 255, 0.35) 0%,
-        rgba(0, 150, 220, 0.3) 50%,
-        rgba(12,14,23,0.6) 100%) !important;
-    border: 1px solid rgba(0, 200, 255, 0.3) !important;
-    box-shadow: 0 8px 30px rgba(0, 200, 255, 0.15), 0 2px 8px rgba(0,0,0,0.6) !important;
+    /* Plain surface card; the value carries the accent colour */
+    background: var(--background-light) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: none !important;
     position: relative;
     text-align: left;
 }
@@ -353,8 +350,8 @@
     margin: 0;
     font-size: 1.1rem;
     font-weight: 900;
-    color: #00d4ff;
-    text-shadow: 0 2px 8px rgba(0, 212, 255, 0.4);
+    color: var(--primary-color);
+    text-shadow: none;
     position: relative;
     z-index: 1;
 }

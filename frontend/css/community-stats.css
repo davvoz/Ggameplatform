@@ -1629,11 +1629,6 @@
     .cs-tooltip {
         max-width: min(260px, 80vw);
     }
-
-    .cs-users-table .cs-td-games,
-    .cs-users-table .cs-td-streak {
-        display: none;
-    }
 }
 
 @media (max-width: 480px) {
@@ -1693,10 +1688,6 @@
         font-size: 0.75rem;
     }
 
-    .cs-users-table .cs-td-coins {
-        display: none;
-    }
-
     .cs-section-head {
         gap: 6px;
     }
@@ -1733,4 +1724,106 @@
 .community-chat-section.active,
 .community-stats-section.active {
     animation: ui-fade-up var(--ui-enter-duration) var(--ui-ease-out) backwards;
+}
+
+
+/* Infinite scroll (users ranked table): loader, end of list, errors */
+.infinite-scroll-loader {
+    display: flex;
+    justify-content: center;
+    padding: 30px;
+}
+
+.loader-spinner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+    color: var(--text-secondary, #b4bcd0);
+}
+
+.spinner-ring {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--surface-elevated, rgba(255, 255, 255, 0.06));
+    border-top-color: var(--primary-color, #00d9ff);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.infinite-scroll-end {
+    display: flex;
+    justify-content: center;
+    padding: 30px;
+}
+
+.end-message {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-muted, #7a8499);
+    font-size: 0.9rem;
+}
+
+.end-message .end-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: rgba(40, 167, 69, 0.2);
+    color: var(--text-secondary)    ;
+    border-radius: 50%;
+    font-size: 0.75rem;
+}
+
+.infinite-scroll-error {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    padding: 20px;
+    background: rgba(220, 53, 69, 0.1);
+    border-radius: 12px;
+    margin-top: 15px;
+    color: var(--error, #dc3545);
+}
+
+.infinite-scroll-error .error-icon {
+    display: block;
+    margin-bottom: 16px;
+    font-size: 48px;
+}
+
+.infinite-scroll-error .retry-btn {
+    background: rgba(220, 53, 69, 0.2);
+    border: none;
+    padding: 6px 12px;
+    border-radius: 6px;
+    color: var(--error, #dc3545);
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.infinite-scroll-error .retry-btn:hover {
+    background: rgba(220, 53, 69, 0.3);
+}
+
+/* Fade in animation for items */
+.fade-in-up {
+    animation: fadeInUp 0.4s ease forwards;
+    opacity: 0;
+}
+
+@media print {
+    .infinite-scroll-loader,
+    .infinite-scroll-end {
+        display: none;
+    }
 }

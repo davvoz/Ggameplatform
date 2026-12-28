@@ -1,6 +1,5 @@
 import { fetchGames, fetchGameMetadata, getGameResourceUrl, getGamePreviewUrl, trackGamePlay } from './api.js';
 import { SteemProfileService } from './SteemProfileService.js';
-import { steemAvatarService } from './SteemAvatarService.js';
 import { QuestRenderer } from './quest.js';
 import { navigateTo, initRouter } from './router.js';
 import RuntimeShell from './runtimeShell.obf.js';
@@ -9,26 +8,31 @@ import CommunityManager from './CommunityManager.js';
 import {
     getCurrentGameRuntime, setCurrentGameRuntime,
     getCurrentCommunityManager, setCurrentCommunityManager,
-    getCoinAPI, setCoinAPI,
-    getWalletRenderer, setWalletRenderer,
     setDailyLoginBanner
 } from './state.js';
 
 // Import all converted modules
 import AuthManager from './auth.js';
-import CoinAPI from './coinAPI.js';
-import LeaderboardAPI from './LeaderboardAPI.js';
-import DailyLoginBanner from './daily-login-banner.js';
+import DailyReward from './dailyReward/DailyReward.js';
 import CampaignCountdown from './CampaignCountdown.js';
 import { initNavMultiplier } from './nav-multiplier.js';
-import WalletRenderer from './WalletRenderer.js';
 import { initVersionWatcher } from './versionWatcher.js';
 import PingsAPI from './PingsAPI.js';
-import PingShareModal from './PingShareModal.js';
+import PingShareModal from './pings/PingShareModal.js';
 import { getSteemGames } from './steemGames.js';
 import { createSteemGameCard } from './SteemGameCard.js';
 import { initStickyCatalogTabs } from './catalogStickyTabs.js';
 import { initImageFadeIn } from './imageFadeIn.js';
+import { renderHomeHero } from './home/HomeHero.js';
+import { renderHomeSections } from './home/HomeSections.js';
+import { initHomeSearch } from './home/HomeSearch.js';
+import { ICON_CLOSE } from './shell/lineIcons.js';
+import { initTabBar } from './shell/TabBar.js';
+import { initInstallApp } from './shell/installApp.js';
+import { initUserBar, createUserBar } from './shell/UserBar.js';
+import { renderGameDetailPage } from './gameDetail/GameDetailPage.js';
+export { renderWallet } from './wallet/WalletPage.js';
+export { renderAbout } from './about/AboutPage.js';
 
 // Import nav.js for side effects (registers community notification handlers)
 import './nav.js';
@@ -37,8 +41,8 @@ import './nav.js';
 initImageFadeIn();
 
 // Initialize daily login banner and store in state
-const dailyLoginBannerInstance = new DailyLoginBanner();
-setDailyLoginBanner(dailyLoginBannerInstance);
+const dailyReward = new DailyReward();
+setDailyLoginBanner(dailyReward);
 
 // Initialize AuthManager
 AuthManager.init();
@@ -109,18 +113,16 @@ function setupLogoutButton() {
 }
 
 /**
- * Set up daily login banner event listeners
+ * Daily reward: its round button opens the window
  */
 function setupDailyLoginBanner() {
     document.getElementById('daily-login-trigger')
-        ?.addEventListener('click', () => dailyLoginBannerInstance.show());
-    document.getElementById('daily-login-overlay')
-        ?.addEventListener('click', () => dailyLoginBannerInstance.hide());
+        ?.addEventListener('click', () => dailyReward.show());
 
     if (AuthManager.isLoggedIn()) {
         const _dlUser = AuthManager.getUser();
         if (_dlUser?.user_id && !_dlUser.is_anonymous) {
-            dailyLoginBannerInstance.init(_dlUser).catch(() => { });
+            dailyReward.init(_dlUser).catch(() => { });
         }
     }
 }
@@ -179,9 +181,7 @@ async function fetchMultiplierBreakdown(navMultiplierEl) {
  */
 function handleUserLogout() {
     updateNavMultiplier(1);
-    const trigger = document.getElementById('daily-login-trigger');
-    if (trigger) trigger.style.display = 'none';
-    dailyLoginBannerInstance.currentUser = null;
+    dailyReward.reset();
 }
 
 /**
@@ -193,14 +193,7 @@ function handleUserLogin() {
         updateNavMultiplier(user.cur8_multiplier || 1);
     }
 
-    const _dlUser = AuthManager.getUser();
-    if (!_dlUser || _dlUser.is_anonymous) {
-        const trigger = document.getElementById('daily-login-trigger');
-        if (trigger) trigger.style.display = 'none';
-        dailyLoginBannerInstance.currentUser = null;
-    } else if (_dlUser.user_id) {
-        dailyLoginBannerInstance.init(_dlUser).catch(() => { });
-    }
+    dailyReward.init(AuthManager.getUser()).catch(() => { });
 }
 
 /**
@@ -221,6 +214,9 @@ function setupEventListeners() {
 // Initialize router when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
     initNavMultiplier();
+    initTabBar();
+    initInstallApp();
+    initUserBar();
 
     if (AuthManager.isLoggedIn()) {
         AuthManager.trackDailyAccess();
@@ -276,6 +272,22 @@ export async function renderCatalog(filters = {}) {
 
     // Pin the tabs under the navbar while scrolling
     initStickyCatalogTabs();
+
+    // Desktop top bar: search over every game and the user bar
+    appContainer.querySelector('.lx-userbar-slot')?.replaceWith(createUserBar());
+    initHomeSearch(appContainer, {
+        loadAllGames: () => fetchGames(),
+        makeCard: createGameCard,
+        restore: () => loadGames({ mode: currentGameMode }),
+    });
+
+    // Fill the hero carousel, the tournament, quests and ranked blocks, alongside the grid
+    fetchGames()
+        .then((games) => {
+            renderHomeSections(appContainer, games, AuthManager.getUser());
+            return renderHomeHero(appContainer, games);
+        })
+        .catch((error) => console.error('Error loading featured games:', error));
 
     // Load and display games with current mode filter
     await loadGames({ ...filters, mode: currentGameMode });
@@ -372,7 +384,7 @@ function setupFilters() {
 /**
  * Handle game mode tab animation
  */
-function handleGameModeTabAnimation(newMode, swipeOutClass, swipeInClass, newContent, tabsContainer) {
+function handleGameModeTabAnimation(newMode, swipeOutClass, swipeInClass, newContent) {
     const gameGrid = document.getElementById('game-grid');
     
     if (!gameGrid || !newContent) {
@@ -448,7 +460,7 @@ function setupGameModeTabs() {
             tab.classList.add('active');
 
             // Animate with pre-loaded content
-            handleGameModeTabAnimation(newMode, swipeOutClass, swipeInClass, newContent, tabsContainer);
+            handleGameModeTabAnimation(newMode, swipeOutClass, swipeInClass, newContent);
         });
     });
 }
@@ -729,251 +741,7 @@ function createGameCard(game) {
  */
 export async function renderGameDetail(params) {
     const gameId = params.id || params;
-
-    const appContainer = document.getElementById('app');
-    const template = document.getElementById('detail-template');
-    const detailContent = template.content.cloneNode(true);
-
-    appContainer.innerHTML = '';
-    appContainer.appendChild(detailContent);
-
-    // Set up back button
-    const backBtn = document.querySelector('.back-btn');
-    backBtn.addEventListener('click', () => {
-        navigateTo('/');
-    });
-
-    // Load game metadata
-    try {
-        const game = await fetchGameMetadata(gameId);
-
-        // Populate detail page
-        let thumbnailUrl = 'https://via.placeholder.com/400x300?text=No+Image';
-        if (game.thumbnail) {
-            thumbnailUrl = game.thumbnail.startsWith('http') 
-                ? game.thumbnail 
-                : getGameResourceUrl(gameId, game.thumbnail);
-        }
-        document.querySelector('.detail-thumbnail').src = thumbnailUrl;
-        const detailTitleEl = document.querySelector('.detail-title');
-        detailTitleEl.textContent = game.title;
-        detailTitleEl.removeAttribute('aria-label');
-        document.querySelector('.detail-author').textContent = `By ${game.author || 'Unknown'}`;
-        document.querySelector('.detail-version').textContent = `Version ${game.version || '1.0.0'}`;
-        document.querySelector('.detail-category').textContent = game.category || 'Uncategorized';
-        document.querySelector('.detail-description').textContent = game.description || 'No description available.';
-
-        // Rating
-        const rating = game.metadata?.rating || 0;
-        document.querySelector('.detail-rating').textContent = `★ ${rating.toFixed(1)}`;
-
-        // Tags
-        const tagsContainer = document.querySelector('.detail-tags');
-        if (game.tags && game.tags.length > 0) {
-            game.tags.forEach(tag => {
-                const tagElement = document.createElement('span');
-                tagElement.className = 'tag';
-                tagElement.textContent = tag;
-                tagsContainer.appendChild(tagElement);
-            });
-        }
-
-        // Stats
-        const stats = document.querySelectorAll('.stat-value');
-        stats[0].textContent = game.metadata?.playCount || 0;
-        stats[1].textContent = `${game.metadata?.minPlayers || 1}-${game.metadata?.maxPlayers || 1}`;
-        stats[2].textContent = game.metadata?.difficulty || 'N/A';
-
-        // Play button
-        const playBtn = document.querySelector('.play-game-btn');
-        playBtn.addEventListener('click', () => {
-            navigateTo(`/play/${gameId}`);
-        });
-
-        // Load weekly leaderboard for ranked games
-        const isRanked = game.status?.status_code === 'ranked';
-        if (isRanked) {
-            loadGameDetailLeaderboard(gameId);
-        }
-
-    } catch (error) {
-        console.error('Error loading game details:', error);
-        appContainer.innerHTML = '<div class="error-message">Failed to load game details.</div>';
-    }
-}
-
-/**
- * Load and render weekly leaderboard for a game in the detail page
- * Shows a podium for top 3 and a list for the rest
- */
-async function loadGameDetailLeaderboard(gameId) {
-    const container = document.getElementById('game-detail-leaderboard');
-    if (!container) return;
-
-    container.style.display = 'block';
-    container.innerHTML = `
-        <div class="gdl-section">
-            <h3 class="gdl-title">🏆 Weekly Leaderboard</h3>
-            <div class="gdl-loading">Loading leaderboard...</div>
-        </div>
-    `;
-
-    try {
-        const LeaderboardAPI_instance = LeaderboardAPI;
-        if (!LeaderboardAPI_instance) {
-            container.style.display = 'none';
-            return;
-        }
-
-        const [data, weekInfo, rewardsData] = await Promise.all([
-            LeaderboardAPI_instance.getWeeklyLeaderboard(gameId, 20),
-            LeaderboardAPI_instance.getWeekInfo(),
-            LeaderboardAPI_instance.getRewardsConfig(gameId).catch(() => ({ rewards: [], steem_rewards_enabled: false }))
-        ]);
-
-        const rewards = rewardsData.rewards || [];
-        const steemEnabled = rewardsData.steem_rewards_enabled || false;
-
-        // Helper: find reward for a given rank
-        const getRewardForRank = (rank) => {
-            return rewards.find(r => rank >= r.rank_start && rank <= r.rank_end) || null;
-        };
-
-        // Helper: render reward badges HTML
-        const renderRewardBadges = (reward) => {
-            if (!reward) return '';
-            const parts = [];
-            if (steemEnabled && reward.steem_reward > 0) {
-                parts.push(`<span class="gdl-reward-steem"><img src="./icons/steem.png" alt="STEEM" class="gdl-reward-icon"> ${reward.steem_reward}</span>`);
-            }
-            if (reward.coin_reward > 0) {
-                parts.push(`<span class="gdl-reward-coin">🪙 ${reward.coin_reward}</span>`);
-            }
-            return parts.length > 0 ? `<div class="gdl-reward-badges">${parts.join('')}</div>` : '';
-        };
-
-        if (!data.success || !data.leaderboard || data.leaderboard.length === 0) {
-            container.innerHTML = `
-                <div class="gdl-section">
-                    <h3 class="gdl-title">🏆 Weekly Leaderboard</h3>
-                    <div class="gdl-empty">
-                        <p>No scores this week yet. Be the first to play!</p>
-                    </div>
-                </div>
-            `;
-            return;
-        }
-
-        const entries = data.leaderboard;
-        const top3 = entries.slice(0, 3);
-        const rest = entries.slice(3);
-
-        // Format week range
-        let weekRangeText = '';
-        if (weekInfo) {
-            const start = new Date(weekInfo.week_start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            const end = new Date(weekInfo.week_end).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-            weekRangeText = `${start} – ${end}`;
-        }
-
-        // Build podium HTML (reorder: 2nd, 1st, 3rd)
-        const podiumOrder = [];
-        if (top3[1]) podiumOrder.push({ ...top3[1], podiumPos: 2 });
-        if (top3[0]) podiumOrder.push({ ...top3[0], podiumPos: 1 });
-        if (top3[2]) podiumOrder.push({ ...top3[2], podiumPos: 3 });
-
-        const podiumHTML = podiumOrder.map(entry => {
-            let medal;
-            if (entry.podiumPos === 1) {
-                medal = '🥇';
-            } else if (entry.podiumPos === 2) {
-                medal = '🥈';
-            } else {
-                medal = '🥉';
-            }
-            const username = entry.username || 'Anonymous';
-            const steemUsername = entry.steem_username || null;
-            const avatarHTML = steemAvatarService.renderAvatarImg(steemUsername, {
-                size: 'medium',
-                cssClass: 'gdl-podium-avatar',
-                width: entry.podiumPos === 1 ? 72 : 56,
-                height: entry.podiumPos === 1 ? 72 : 56
-            });
-            const userId = entry.user_id || '';
-            const reward = getRewardForRank(entry.rank);
-            const rewardHTML = renderRewardBadges(reward);
-
-            return `
-                <div class="gdl-podium-player gdl-podium-${entry.podiumPos}" data-user-id="${userId}">
-                    <div class="gdl-podium-medal">${medal}</div>
-                    <div class="gdl-podium-avatar-wrap">${avatarHTML}</div>
-                    <div class="gdl-podium-name">${username}</div>
-                    <div class="gdl-podium-score">${(entry.score || entry.total_score || 0).toLocaleString()}</div>
-                    ${rewardHTML}
-                    <div class="gdl-podium-bar"></div>
-                </div>
-            `;
-        }).join('');
-
-        // Build rest of list
-        const hasAnyListReward = rest.some(e => getRewardForRank(e.rank));
-        const restHTML = rest.map(entry => {
-            const username = entry.username || 'Anonymous';
-            const steemUsername = entry.steem_username || null;
-            const avatarHTML = steemAvatarService.renderAvatarImg(steemUsername, {
-                size: 'small',
-                cssClass: 'gdl-list-avatar',
-                width: 40,
-                height: 40
-            });
-            const userId = entry.user_id || '';
-            const reward = getRewardForRank(entry.rank);
-            const rewardHTML = renderRewardBadges(reward);
-
-            return `
-                <div class="gdl-list-row ${hasAnyListReward ? 'has-rewards' : ''}" data-user-id="${userId}">
-                    <span class="gdl-list-rank">#${entry.rank}</span>
-                    <div class="gdl-list-player">${avatarHTML}<span class="gdl-list-name">${username}</span></div>
-                    <span class="gdl-list-score">${(entry.score || entry.total_score || 0).toLocaleString()}</span>
-                    ${hasAnyListReward ? `<div class="gdl-list-reward">${rewardHTML}</div>` : ''}
-                </div>
-            `;
-        }).join('');
-
-        container.innerHTML = `
-            <div class="gdl-section">
-                <div class="gdl-header">
-                    <h3 class="gdl-title">🏆 Weekly Leaderboard</h3>
-                    ${weekRangeText ? `<span class="gdl-week-range">${weekRangeText}</span>` : ''}
-                </div>
-                <div class="gdl-podium">${podiumHTML}</div>
-                ${rest.length > 0 ? `<div class="gdl-list">${restHTML}</div>` : ''}
-                <div class="gdl-footer">
-                    <a href="#/leaderboard" class="gdl-see-all">View Full Leaderboard →</a>
-                </div>
-            </div>
-        `;
-
-        // Add click handlers for navigating to user profiles
-        container.querySelectorAll('[data-user-id]').forEach(el => {
-            const userId = el.dataset.userId;
-            if (userId) {
-                el.style.cursor = 'pointer';
-                el.addEventListener('click', () => {
-                    globalThis.location.hash = `#/user/${userId}`;
-                });
-            }
-        });
-
-    } catch (error) {
-        console.error('Error loading leaderboard:', error);
-        container.innerHTML = `
-            <div class="gdl-section">
-                <h3 class="gdl-title">🏆 Weekly Leaderboard</h3>
-                <div class="gdl-empty"><p>Failed to load leaderboard.</p></div>
-            </div>
-        `;
-    }
+    await renderGameDetailPage(document.getElementById('app'), gameId, { navigate: navigateTo });
 }
 
 /**
@@ -1022,26 +790,9 @@ export async function renderGamePlayer(params) {
  * Set up player control buttons with RuntimeShell integration
  */
 function setupPlayerControls(gameId, iframe) {
-
-
     // Initialize RuntimeShell
     const runtime = new RuntimeShell(iframe, gameId, { debug: true });
     runtime.init();
-
-    // Listen for game events
-    runtime.on('scoreUpdate', (data) => {
-
-    });
-
-    runtime.on('gameOver', (data) => {
-
-        // Optionally navigate back to game detail or show a summary
-
-    });
-
-    runtime.on('levelCompleted', (data) => {
-
-    });
 
     setupPingShareButton(runtime);
 
@@ -1077,8 +828,8 @@ function setupPingShareButton(runtime) {
     shareButton.className = 'ping-share-btn';
     shareButton.hidden = true;
     shareButton.innerHTML = `
-        <button class="ping-share-btn-main">📣 Post on Pings</button>
-        <button class="ping-share-btn-dismiss" aria-label="Dismiss">&times;</button>
+        <button type="button" class="ping-share-btn-main">Post on Pings</button>
+        <button type="button" class="ping-share-btn-dismiss" aria-label="Dismiss">${ICON_CLOSE}</button>
     `;
     container.appendChild(shareButton);
 
@@ -1127,7 +878,7 @@ function setupPingShareButton(runtime) {
     shareButton.querySelector('.ping-share-btn-dismiss').addEventListener('click', dismiss);
     shareButton.querySelector('.ping-share-btn-main').addEventListener('click', () => {
         if (!endedSession) return;
-        const modal = new PingShareModal(new PingsAPI(), AuthManager, { onShared: hide, onClose: giveKeysBack });
+        const modal = new PingShareModal(new PingsAPI(), { onShared: hide, onClose: giveKeysBack });
         modal.show(endedSession.session_id, { picture: endedSession.picture });
     });
 }
@@ -1143,48 +894,6 @@ function sharePictureOf(payload) {
 }
 
 /**
- * Render the about page
- */
-export async function renderAbout() {
-    const appContainer = document.getElementById('app');
-    const template = document.getElementById('about-template');
-    const aboutContent = template.content.cloneNode(true);
-
-    appContainer.innerHTML = '';
-    appContainer.appendChild(aboutContent);
-
-    // Load and display version information
-    try {
-        const response = await fetch('/version.json');
-        if (response.ok) {
-            const versionData = await response.json();
-            const versionEl = document.getElementById('app-version');
-            const buildInfoEl = document.getElementById('app-build-info');
-
-            if (versionEl) {
-                versionEl.textContent = `v${versionData.version}`;
-            }
-
-            if (buildInfoEl && versionData.timestamp) {
-                const date = new Date(versionData.timestamp);
-                const formattedDate = date.toLocaleDateString('it-IT', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                });
-                buildInfoEl.textContent = `Build #${versionData.buildNumber || 'N/A'} • ${formattedDate}`;
-            }
-        }
-    } catch (error) {
-        console.error('Error loading version information:', error);
-        const versionEl = document.getElementById('app-version');
-        if (versionEl) {
-            versionEl.textContent = 'v1.0.0';
-        }
-    }
-}
-
-/**
  * Render the quests page
  */
 export async function renderQuests() {
@@ -1195,70 +904,15 @@ export async function renderQuests() {
 
 
 /**
- * Render wallet page
- */
-export async function renderWallet() {
-    const appContainer = document.getElementById('app');
-
-    // Check if user is logged in
-    if (!AuthManager.isLoggedIn()) {
-        appContainer.innerHTML = `
-            <div class="error text-center">
-                <h2>Please Log In</h2>
-                <p>You need to be logged in to view your wallet.</p>
-                <button class="play-game-btn" onclick="window.location.href='/auth.html'">Go to Login</button>
-            </div>
-        `;
-        return;
-    }
-
-    appContainer.innerHTML = '<div class="loading">Loading wallet...</div>';
-
-    try {
-        const user = AuthManager.getUser();
-        if (!user?.user_id) {
-            throw new Error('User not found');
-        }
-
-        const userId = user.user_id;
-
-        // Initialize CoinAPI and WalletRenderer if not already done
-        if (!getCoinAPI()) {
-            setCoinAPI(new CoinAPI());
-        }
-        if (!getWalletRenderer()) {
-            setWalletRenderer(new WalletRenderer(getCoinAPI()));
-        }
-
-        const walletHTML = await getWalletRenderer().render(userId);
-        appContainer.innerHTML = walletHTML;
-
-        // Initialize animations and infinite scroll after DOM is ready
-        requestAnimationFrame(() => {
-            if (getWalletRenderer().initAfterRender) {
-                getWalletRenderer().initAfterRender();
-            }
-        });
-    } catch (error) {
-        appContainer.innerHTML = `
-            <div class="error text-center">
-                <h2>Error Loading Wallet</h2>
-                <p>${error.message}</p>
-            </div>
-        `;
-    }
-}
-
-/**
  * Render a 404 not found page
  */
 export function render404() {
     const appContainer = document.getElementById('app');
     appContainer.innerHTML = `
-        <div class="about text-center">
-            <h2>404 - Page Not Found</h2>
-            <p>The page you're looking for doesn't exist.</p>
-            <button class="play-game-btn" onclick="window.location.hash = '/'">Go Home</button>
+        <div class="lx-message">
+            <h1 class="lx-message-title">Page not found</h1>
+            <p class="lx-message-text">The page you're looking for doesn't exist.</p>
+            <a class="lx-message-btn" href="#/">Back to games</a>
         </div>
     `;
 }

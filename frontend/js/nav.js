@@ -474,7 +474,7 @@ function initCommunityNotifications() {
 
 /* ── Lightweight PM WebSocket callbacks ── */
 
-function _navPMOnMessage(_msg) {
+function _navPMOnMessage() {
     if (globalThis.location.hash !== '#/community') {
         updateCommunityBadge();
     }
@@ -483,7 +483,7 @@ function _navPMOnMessage(_msg) {
     }));
 }
 
-function _navPMOnConnectionRequest(_conn) {
+function _navPMOnConnectionRequest() {
     if (globalThis.location.hash !== '#/community') {
         updateCommunityBadge();
     }
@@ -514,6 +514,9 @@ function installNavPMHandlers() {
     ws.onMessage = _navPMOnMessage;
     ws.onConnectionRequest = _navPMOnConnectionRequest;
     ws.onUnreadSummary = _navPMOnUnreadSummary;
+    // No list on screen to update: drop the closed page's handlers
+    ws.onMessageEdited = () => { };
+    ws.onConnectionAccepted = () => { };
     ws.onError = () => { };
 }
 

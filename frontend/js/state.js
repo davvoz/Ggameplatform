@@ -15,8 +15,6 @@ let pmWS = null;
 
 // Wallet state
 let coinAPI = null;
-let walletRenderer = null;
-let coinBalanceWidget = null;
 
 // UI Components
 let dailyLoginBanner = null;
@@ -64,24 +62,6 @@ export function getCoinAPI() {
 
 export function setCoinAPI(api) {
     coinAPI = api;
-}
-
-// Wallet Renderer
-export function getWalletRenderer() {
-    return walletRenderer;
-}
-
-export function setWalletRenderer(renderer) {
-    walletRenderer = renderer;
-}
-
-// Coin Balance Widget
-export function getCoinBalanceWidget() {
-    return coinBalanceWidget;
-}
-
-export function setCoinBalanceWidget(widget) {
-    coinBalanceWidget = widget;
 }
 
 // Daily Login Banner

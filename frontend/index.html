@@ -13,7 +13,7 @@
 
     <!-- PWA Meta Tags -->
     <!-- theme-color: supported in Chrome, Edge, Safari (improves PWA experience) -->
-    <meta name="theme-color" content="#667eea">
+    <meta name="theme-color" content="#0B0D17">
     <meta name="color-scheme" content="light dark">
     <link rel="manifest" href="/manifest.json">
 
@@ -42,31 +42,26 @@
     <link rel="stylesheet" href="./css/game-catalog.css">
     <link rel="stylesheet" href="./css/game-player.css">
     <link rel="stylesheet" href="./css/leaderboard.css">
-    <link rel="stylesheet" href="./css/profile.css">
-    <link rel="stylesheet" href="./css/wallet.css">
-    <link rel="stylesheet" href="./css/wallet-stats.css">
     <link rel="stylesheet" href="./css/utilities.css">
     <link rel="stylesheet" href="./css/quest-hero.css">
     <link rel="stylesheet" href="./css/community.css">
     <link rel="stylesheet" href="./css/auth.css">
-    <link rel="stylesheet" href="./css/daily-login-banner.css">
-    <link rel="stylesheet" href="./css/level-widget.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&display=swap">
     <link rel="stylesheet" href="./css/promo-banner.css">
     <link rel="stylesheet" href="./css/page-transitions.css">
     <link rel="stylesheet" href="./css/ui-animations.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&family=Silkscreen&display=swap">
+    <link rel="stylesheet" href="./css/lounge-tokens.css">
+    <link rel="stylesheet" href="./css/lounge.css">
 
 </head>
 
 <body>
-    <!-- Daily Login Banner (will be shown after login) -->
-    <div id="daily-login-overlay" class="daily-login-overlay"></div>
-
-    <!-- Floating button to open daily reward banner (shown only when can claim) -->
-    <button id="daily-login-trigger" class="daily-login-trigger" title="Open Daily Rewards">
-        🎁
+    <!-- Round button to the daily reward, shown only while today's coins wait (js/dailyReward) -->
+    <button type="button" id="daily-login-trigger" class="daily-login-trigger" aria-label="Daily reward" title="Daily reward" hidden>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8h14v-8M12 8H7.5a2.5 2.5 0 0 1 0-5C10.5 3 12 8 12 8zM12 8h4.5a2.5 2.5 0 0 0 0-5C13.5 3 12 8 12 8z"/></svg>
     </button>
 
     <!-- Navigation -->
@@ -111,6 +106,7 @@
                         </div>
                     </div>
                 </div>
+                <button type="button" id="installAppBtn" class="nav-install" hidden>Install app</button>
                 <!-- Logout moved out of the profile card to be the last visible control in the navbar -->
                 <div class="nav-logout">
                     <span id="navUserNameTop" class="nav-username-top"></span>
@@ -125,6 +121,30 @@
         </div>
     </nav>
 
+    <!-- Bottom tab bar (phones only) -->
+    <nav class="lx-tabbar" aria-label="Main">
+        <a href="#/" class="nav-link lx-tab" data-route="/">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>
+            <span>Play</span>
+        </a>
+        <a href="#/leaderboard" class="nav-link lx-tab" data-route="/leaderboard">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>
+            <span>Ranks</span>
+        </a>
+        <a href="#/quests" class="nav-link lx-tab" data-route="/quests" data-mirror="questsLink">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l8-8M16 4h4v4"/></svg>
+            <span>Quests</span>
+        </a>
+        <a href="#/community" class="nav-link lx-tab" data-route="/community" data-mirror="communityLink">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a7 7 0 0 1 4 7"/></svg>
+            <span>Community</span>
+        </a>
+        <a href="#/profile" class="nav-link lx-tab" data-route="/profile" data-mirror="profileLink">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21a8 8 0 0 1 16 0"/></svg>
+            <span>Me</span>
+        </a>
+    </nav>
+
     <!-- Main Content Area -->
     <main id="app" class="container">
         <!-- Content will be dynamically loaded here -->
@@ -135,6 +155,61 @@
     <!-- Game Catalog Template -->
     <template id="catalog-template">
         <div class="catalog">
+            <!-- Desktop top bar: search and the user bar (js/home/HomeSearch.js, js/shell/UserBar.js) -->
+            <div class="lx-topbar">
+                <label class="lx-search">
+                    <svg class="lx-search-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4"></path></svg>
+                    <span class="lx-sr">Search games</span>
+                    <input type="search" class="lx-search-input" placeholder="Search games" autocomplete="off" enterkeyhint="search">
+                </label>
+                <div class="lx-userbar-slot"></div>
+            </div>
+            <div class="lx-home-top">
+            <!-- Hero carousel: KIJAM first, then the newest ranked games (js/home/HomeHero.js) -->
+            <section class="lx-hero" aria-roledescription="carousel" aria-label="Games paying STEEM this week">
+            <div class="lx-hero-track">
+            <div class="lx-slide lx-slide--game lx-slide--wait"></div>
+            </div>
+            <div class="lx-hero-dots"></div>
+            </section>
+            <!-- Tournament and daily quests: under the hero on phones, beside it on desktop (js/home/HomeSections.js) -->
+            <div class="lx-home-side">
+                <a class="lx-tourney" href="#/leaderboard">
+                    <span class="lx-tourney-head">
+                        <span class="lx-tourney-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"></path></svg></span>
+                        <span class="lx-tourney-text">
+                            <span class="lx-tourney-title">Weekly tournament</span>
+                            <span class="lx-tourney-sub lx-tourney-sub--phone">Ends in <strong class="lx-ends-in">-</strong> · <span class="lx-tourney-prize">coin prizes</span></span>
+                            <span class="lx-tourney-sub lx-tourney-sub--wide"><span class="lx-week-range"></span> · <span class="lx-tourney-prize">coin prizes</span></span>
+                        </span>
+                        <svg class="lx-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+                    </span>
+                    <span class="lx-clock" aria-hidden="true">
+                        <span class="lx-clock-cell"><span class="lx-clock-value" data-unit="days">-</span><span class="lx-clock-unit">days</span></span>
+                        <span class="lx-clock-cell"><span class="lx-clock-value" data-unit="hours">-</span><span class="lx-clock-unit">hours</span></span>
+                        <span class="lx-clock-cell"><span class="lx-clock-value" data-unit="minutes">-</span><span class="lx-clock-unit">min</span></span>
+                        <span class="lx-clock-cell"><span class="lx-clock-value" data-unit="seconds">-</span><span class="lx-clock-unit">sec</span></span>
+                    </span>
+                    <span class="lx-tourney-more">See all leaderboards</span>
+                </a>
+                <section class="lx-quests" hidden>
+                    <div class="lx-section-head">
+                        <h2 class="lx-section-title">Daily quests</h2>
+                        <span class="lx-quests-reset"></span>
+                        <a class="lx-more" href="#/quests">All quests</a>
+                    </div>
+                    <div class="lx-quest-list"></div>
+                </section>
+            </div>
+            </div>
+            <section class="lx-ranked" hidden>
+                <div class="lx-section-head">
+                    <h2 class="lx-section-title">Ranked this week</h2>
+                    <a class="lx-more" href="#/leaderboard">See all</a>
+                </div>
+                <div class="lx-ranked-row"></div>
+            </section>
+            <div class="lx-promo">
             <!-- Promo Banner: KIJAM -->
             <a class="promo-banner" href="https://magic.cur8.fun/" target="_blank" rel="noopener"
                 aria-label="Play KIJAM, our new trading card game">
@@ -198,6 +273,8 @@
                     </span>
                 </span>
             </a>
+            </div>
+            <h2 class="lx-section-title lx-all-title">All games</h2>
             <div class="game-mode-tabs-sentinel" aria-hidden="true"></div>
             <div class="game-mode-tabs">
                 <div class="tab-shine"></div>
@@ -247,46 +324,6 @@
         </div>
     </template>
 
-    <!-- Game Detail Template -->
-    <template id="detail-template">
-        <div class="game-detail">
-            <button class="back-btn">← Back to Catalog</button>
-            <div class="detail-content">
-                <div class="detail-header">
-                    <img class="detail-thumbnail" src="" alt="">
-                    <div class="detail-info">
-                        <h2 class="detail-title">Game title</h2>
-                        <p class="detail-author"></p>
-                        <p class="detail-version"></p>
-                        <div class="detail-meta">
-                            <span class="detail-category"></span>
-                            <span class="detail-rating"></span>
-                        </div>
-                        <div class="detail-tags"></div>
-                    </div>
-                </div>
-                <div class="detail-description"></div>
-                <button class="play-game-btn">Play Game</button>
-                <div class="detail-stats">
-                    <div class="stat">
-                        <span class="stat-label">Play Count</span>
-                        <span class="stat-value"></span>
-                    </div>
-                    <div class="stat">
-                        <span class="stat-label">Players</span>
-                        <span class="stat-value"></span>
-                    </div>
-                    <div class="stat">
-                        <span class="stat-label">Difficulty</span>
-                        <span class="stat-value"></span>
-                    </div>
-                </div>
-                <!-- Weekly Leaderboard (only for ranked games) -->
-                <div id="game-detail-leaderboard" class="game-detail-leaderboard" style="display:none;"></div>
-            </div>
-        </div>
-    </template>
-
     <!-- Game Player Template -->
     <template id="player-template">
         <div class="game-player">
@@ -303,114 +340,13 @@
         </div>
     </template>
 
-    <!-- About Template -->
-    <template id="about-template">
-        <div class="about">
-            <div class="about-header">
-                <h2>🎮 Cur8 Game Platform</h2>
-                <p class="subtitle">A complete platform to play, compete, and earn real rewards while enjoying your
-                    favorite browser games.</p>
-            </div>
-
-            <div class="version-box">
-                <div class="version-label">Current Version</div>
-                <div id="app-version" class="version-number">Loading...</div>
-                <div id="app-build-info" class="version-meta"></div>
-            </div>
-
-            <div class="about-section">
-                <h3>Key Features</h3>
-                <div class="feature-grid">
-                    <div class="feature-item">
-                        <div class="feature-icon">🎮</div>
-                        <div class="feature-content">
-                            <div class="feature-title">Game Catalog</div>
-                            <div class="feature-desc">Wide collection of HTML5 games</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">🏆</div>
-                        <div class="feature-content">
-                            <div class="feature-title">Weekly Leaderboards</div>
-                            <div class="feature-desc">Compete with other players to win STEEM and Coins</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">📊</div>
-                        <div class="feature-content">
-                            <div class="feature-title">XP & Level System</div>
-                            <div class="feature-desc">Earn experience and reach new levels</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">🎯</div>
-                        <div class="feature-content">
-                            <div class="feature-title">Quest System</div>
-                            <div class="feature-desc">Complete daily challenges for extra rewards</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">🪙</div>
-                        <div class="feature-content">
-                            <div class="feature-title">In-Game Economy</div>
-                            <div class="feature-desc">Earn and spend coins on the platform</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">💎</div>
-                        <div class="feature-content">
-                            <div class="feature-title">STEEM Rewards</div>
-                            <div class="feature-desc">Win STEEM cryptocurrency in weekly leaderboards</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">👤</div>
-                        <div class="feature-content">
-                            <div class="feature-title">Integrated Profile</div>
-                            <div class="feature-desc">Statistics, progress, and Steem blockchain connection</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">📱</div>
-                        <div class="feature-content">
-                            <div class="feature-title">Mobile-First PWA</div>
-                            <div class="feature-desc">Installable as an app</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">🔒</div>
-                        <div class="feature-content">
-                            <div class="feature-title">Secure Sandboxing</div>
-                            <div class="feature-desc">Games isolated in iframes for maximum security</div>
-                        </div>
-                    </div>
-                    <div class="feature-item">
-                        <div class="feature-icon">🔄</div>
-                        <div class="feature-content">
-                            <div class="feature-title">Auto-Update</div>
-                            <div class="feature-desc">Automatic notifications for new versions</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </template>
-
     <!-- Quests Template -->
     <template id="quests-template">
         <div class="quests">
-            <!-- Hero Section with Parallax -->
             <div class="quests-hero" id="questsHero">
-                <div class="hero-background">
-                    <div class="hero-gradient"></div>
-                </div>
                 <div class="hero-content">
-                    <div class="hero-badge">QUEST SYSTEM</div>
-                    <h1 class="hero-title">
-                        <span class="hero-title-main">Your Epic Journey</span>
-                        <span class="hero-title-sub">Awaits</span>
-                    </h1>
-                    <p class="hero-description">Complete challenges, earn rewards, and become a legend</p>
+                    <h1 class="hero-title">Quests</h1>
+                    <p class="hero-description">Complete challenges, earn XP and coins</p>
                     <div class="hero-stats">
                         <div class="hero-stat">
                             <div class="hero-stat-value" id="heroActiveCount">0</div>
@@ -425,30 +361,18 @@
                             <div class="hero-stat-label">Claimed</div>
                         </div>
                         <div class="hero-stat hero-stat-xp">
-                            <div class="hero-stat-value" id="heroTotalXP">0</div>
-                            <div class="hero-stat-label">Total XP</div>
+                            <div class="hero-stat-value" id="heroXpToClaim">0</div>
+                            <div class="hero-stat-label">XP to claim</div>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div class="quest-filters">
-                <button class="quest-filter-btn active" data-filter="platform">
-                    <span class="filter-icon">🏆</span>
-                    <span class="filter-text">Platform Quests</span>
-                </button>
-                <button class="quest-filter-btn" data-filter="games">
-                    <span class="filter-icon">🎮</span>
-                    <span class="filter-text">Games Quests</span>
-                </button>
-                <button class="quest-filter-btn" data-filter="ready">
-                    <span class="filter-icon">🎁</span>
-                    <span class="filter-text">Claimable</span>
-                </button>
-                <button class="quest-filter-btn" data-filter="claimed">
-                    <span class="filter-icon">✅</span>
-                    <span class="filter-text">Claimed</span>
-                </button>
+                <button class="quest-filter-btn active" data-filter="platform">Platform</button>
+                <button class="quest-filter-btn" data-filter="games">Games</button>
+                <button class="quest-filter-btn" data-filter="ready">Claimable</button>
+                <button class="quest-filter-btn" data-filter="claimed">Claimed</button>
             </div>
             <div class="quests-list" id="questsList">
                 <div class="loading">Loading quests...</div>
@@ -463,162 +387,14 @@
         </div>
     </template>
 
-    <!-- Profile Template -->
-    <template id="profile-template">
-        <div class="profile">
-            <div class="profile-header">
-                <div class="profile-avatar">
-                    <div class="avatar-circle">
-                        <span class="avatar-icon"></span>
-                    </div>
-                </div>
-                <div class="profile-info">
-                    <h2 class="profile-username">Username</h2>
-                    <p class="profile-type"></p>
-                    <!-- Cur8 Social Profile Link -->
-                    <a id="steemProfileLink" class="steem-profile-link" href="#" target="_blank"
-                        rel="noopener noreferrer">
-                        <div class="steem-profile-link-logos">
-                            <img src="./icons/icon-72x72.png" alt="Cur8" class="steem-profile-link-cur8">
-                            <span class="steem-profile-link-x">×</span>
-                            <img src="./icons/steem.png" alt="Steem" class="steem-profile-link-steem">
-                        </div>
-                        <div class="steem-profile-link-text">
-                            <span class="steem-profile-link-label">View Social Profile</span>
-                            <span class="steem-profile-link-url" id="steemProfileUrl">cur8.fun/@username</span>
-                        </div>
-                        <span class="steem-profile-link-arrow">→</span>
-                    </a>
-                    <div class="profile-stats-quick">
-                        <div class="stat-badge" id="multiplierQuickBadge">
-                            <span class="stat-label">CUR8 Multiplier</span>
-                            <span class="stat-value multiplier" id="multiplierValueHeader">1.00x</span>
-                        </div>
-                        <div class="stat-badge" id="coinsQuickBadge">
-                            <span class="stat-label">🪙 Coins</span>
-                            <span class="stat-value" id="coinBalanceHeader">--</span>
-                        </div>
-                        <button class="btn-invite-friend" id="inviteFriendBtn" type="button" style="display:none">
-                            Invite Friends
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="profile-content">
-                <!-- Steem Post Button -->
-                <div class="steem-post-banner" id="steemPostBanner">
-                    <div class="banner-content">
-                        <div class="banner-icon">
-                            <img src="./icons/steem.png" alt="Steem Logo">
-                        </div>
-                        <div class="banner-text">
-                            <h3>Share Your Gaming Journey on Steem!</h3>
-                            <p>Showcase your achievements, get upvoted by the Cur8 community, and turn your achievements
-                                into real rewards!</p>
-                        </div>
-                        <button id="shareOnSteemBtn" class="btn-share-steem">
-                            <span class="btn-icon">🚀</span>
-                            <span class="btn-text">Share on Steem</span>
-                            <span class="btn-cost">500 🪙</span>
-                        </button>
-                    </div>
-                </div>
-
-                <h3>📊 Game Statistics</h3>
-                <div class="stats-grid">
-                    <div class="stats-left">
-                        <div class="stat-card">
-                            <div class="stat-icon">🎮</div>
-                            <div class="stat-info">
-                                <span class="stat-number" id="gamesPlayed" data-stat="games-played">0</span>
-                                <span class="stat-text">Total Games</span>
-                            </div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon">🎯</div>
-                            <div class="stat-info">
-                                <span class="stat-number" id="questsDone" data-stat="quests-done">0</span>
-                                <span class="stat-text">Quests Done</span>
-                            </div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon">🕹️</div>
-                            <div class="stat-info">
-                                <span class="stat-number" id="gamesTried" data-stat="games-tried">0</span>
-                                <span class="stat-text">Games Tried</span>
-                            </div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-icon">📅</div>
-                            <div class="stat-info">
-                                <span class="stat-number" id="daysMember" data-stat="days-member">0</span>
-                                <span class="stat-text">Days Member</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="stats-right">
-                        <div class="level-card-container" id="levelCardContainerProfile">
-                            <!-- Level card will be inserted here by JavaScript -->
-                        </div>
-                    </div>
-                </div>
-
-                <div id="weeklyStandingsSection" class="weekly-standings-section" style="display:none;"></div>
-
-                <h3>🏆 High Scores by Game</h3>
-                <div class="high-scores-list" id="highScoresList">
-                    <div id="highScoresContainer">
-                        <p class="text-muted">No high scores yet. Start playing to set records!</p>
-                    </div>
-                </div>
-
-                <h3>🎯 Recent Activity</h3>
-                <div class="activity-list" id="recentActivity">
-                    <div id="recentActivityContainer">
-                        <p class="text-muted">No recent activity</p>
-                    </div>
-                </div>
-
-                <h3>⚙️ Account Settings</h3>
-                <div class="settings-section">
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <strong>User ID</strong>
-                            <span class="setting-value" id="userId"></span>
-                        </div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <strong>Account Type</strong>
-                            <span class="setting-value" id="accountType"></span>
-                        </div>
-                    </div>
-                    <div class="setting-item">
-                        <div class="setting-info">
-                            <strong>Member Since</strong>
-                            <span class="setting-value" id="memberSince"></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </template>
-
     <!-- Community Template -->
     <template id="community-template">
         <div class="community">
             <!-- Tab Navigation -->
             <div class="community-nav-tabs">
-                <button class="community-nav-tab active" data-section="chat">
-                    <span class="community-nav-icon">💬</span> Chat
-                </button>
-                <button class="community-nav-tab" data-section="messages">
-                    <span class="community-nav-icon">✉️</span> Messages
-                </button>
-                <button class="community-nav-tab" data-section="stats">
-                    <span class="community-nav-icon">📊</span> Stats
-                </button>
+                <button class="community-nav-tab active" data-section="chat">Chat</button>
+                <button class="community-nav-tab" data-section="messages">Messages</button>
+                <button class="community-nav-tab" data-section="stats">Stats</button>
             </div>
 
             <!-- Chat Section - Full Height Telegram/WhatsApp Style -->
@@ -627,9 +403,8 @@
                     <!-- Chat Header -->
                     <div class="chat-header">
                         <div class="chat-header-info">
-                            <div class="chat-header-avatar">💬</div>
                             <div class="chat-header-details">
-                                <h2 class="chat-header-title">Community Chat</h2>
+                                <h2 class="chat-header-title">Community chat</h2>
                                 <div class="chat-header-status">
                                     <span class="status-indicator" id="headerStatusIndicator"></span>
                                     <span class="status-text" id="headerStatusText">Connecting...</span>
@@ -679,7 +454,12 @@
                         <div class="chat-input-row">
                             <div class="chat-input-actions">
                                 <button class="chat-action-btn" id="emojiBtn" title="Emoji">
-                                    <span>😊</span>
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="12" r="9" />
+                                        <path d="M8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8" />
+                                        <path d="M9 9.5h.01M15 9.5h.01" />
+                                    </svg>
                                 </button>
                                 <button class="chat-action-btn" id="imageBtn" title="Send image">
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -692,8 +472,9 @@
                                 </button>
                             </div>
                             <div class="chat-input-field">
-                                <input type="text" id="chatInput" placeholder="Message..." maxlength="500"
-                                    autocomplete="off">
+                                <textarea id="chatInput" rows="1" placeholder="Message" maxlength="500"
+                                    autocomplete="off" aria-label="Message"></textarea>
+                                <span class="chat-char-counter" id="chatCharCounter" hidden></span>
                             </div>
                             <button class="chat-send-btn" id="sendBtn" title="Send">
                                 <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
@@ -717,69 +498,6 @@
         </div>
     </template>
 
-    <!-- Login/Register Modal -->
-    <div id="authModal" class="modal">
-        <div class="modal-content">
-            <span class="close-modal">&times;</span>
-            <h2>Welcome to Game Platform</h2>
-
-            <div class="auth-tabs">
-                <button class="tab-btn active" data-tab="steem">Steem Keychain</button>
-                <button class="tab-btn" data-tab="anonymous">Play Anonymous</button>
-            </div>
-
-            <!-- Steem Keychain Tab -->
-            <div id="steem-tab" class="tab-content active">
-                <div class="auth-info">
-                    <p>🔐 Login with Steem Keychain for enhanced rewards!</p>
-                    <ul class="benefits-list">
-                        <li>✅ Custom CUR8 multipliers</li>
-                        <li>✅ Track your progress and scores</li>
-                        <li>✅ Compete in leaderboards</li>
-                        <li>✅ Earn more CUR8 tokens</li>
-                    </ul>
-                </div>
-
-                <div class="form-group">
-                    <label for="steemUsername">Steem Username</label>
-                    <input type="text" id="steemUsername" placeholder="Enter your @username">
-                </div>
-
-                <div class="form-group">
-                    <label for="steemMultiplier">CUR8 Multiplier (1.0 - 5.0)</label>
-                    <input type="number" id="steemMultiplier" value="1.5" min="1.0" max="5.0" step="0.1"
-                        title="CUR8 Multiplier value between 1.0 and 5.0">
-                    <small>Higher multipliers = more XP per game!</small>
-                </div>
-
-                <button id="keychainLoginBtn" class="btn-primary">
-                    🔑 Login with Keychain
-                </button>
-
-                <div id="keychainStatus" class="status-message"></div>
-            </div>
-
-            <!-- Anonymous Tab -->
-            <div id="anonymous-tab" class="tab-content">
-                <div class="auth-info">
-                    <p>👤 Play as a guest without registration</p>
-                    <ul class="benefits-list">
-                        <li>⚠️ No CUR8 multipliers (1.0x only)</li>
-                        <li>⚠️ Progress not saved permanently</li>
-                        <li>✅ Instant play, no account needed</li>
-                        <li>✅ Still earn basic CUR8</li>
-                    </ul>
-                </div>
-
-                <button id="anonymousBtn" class="btn-secondary">
-                    🎮 Play as Anonymous
-                </button>
-
-                <div id="anonymousStatus" class="status-message"></div>
-            </div>
-        </div>
-    </div>
-
     <!-- Scripts -->
     <!-- Load environment config first -->
     <script src="/env.js"></script>
@@ -800,10 +518,6 @@
     <!-- Stylesheets -->
     <link rel="stylesheet" href="./css/community-stats.css">
     <link rel="stylesheet" href="./css/private-messages.css">
-    <link rel="stylesheet" href="./css/steem-post-modal.css">
-    <link rel="stylesheet" href="./css/pings.css">
-    <link rel="stylesheet" href="./css/confirm-modal.css">
-    <link rel="stylesheet" href="./css/invite-friend-modal.css">
 
 
 
@@ -812,44 +526,6 @@
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('/sw.js');
         }
-
-        // PWA Install Prompt
-        let deferredPrompt;
-        globalThis.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
-            showInstallButton();
-        });
-
-        function showInstallButton() {
-            const installBtn = document.createElement('button');
-            installBtn.className = 'pwa-install-btn';
-            installBtn.innerHTML = '📱 Install App';
-
-            installBtn.addEventListener('click', async () => {
-                if (deferredPrompt) {
-                    deferredPrompt.prompt();
-                    await deferredPrompt.userChoice;
-
-                    deferredPrompt = null;
-                    installBtn.remove();
-                }
-            });
-
-            document.body.appendChild(installBtn);
-
-            // Auto-hide after 10 seconds
-            setTimeout(() => {
-                installBtn.style.opacity = '0';
-                setTimeout(() => installBtn.remove(), 300);
-            }, 10000);
-        }
-
-        // Track install event
-        globalThis.addEventListener('appinstalled', () => {
-
-            deferredPrompt = null;
-        });
     </script>
 </body>
 

@@ -1,12 +1,12 @@
 import { renderCatalog, renderGameDetail, renderGamePlayer, renderAbout, renderQuests, render404, renderWallet, renderCommunity } from './main.js';
 import { renderLeaderboard } from './LeaderboardRenderer.js';
-import { renderProfile } from './ProfileRenderer.js';
-import { renderUserProfile } from './UserProfileRenderer.js';
+import { renderProfile, renderUserProfile } from './profile/ProfilePage.js';
 import {
     getCurrentGameRuntime, setCurrentGameRuntime,
     getCurrentCommunityManager, setCurrentCommunityManager
 } from './state.js';
 import { runPageTransition } from './pageTransition.js';
+import { initBackNav } from './shell/backNav.js';
 
 /**
  * Router configuration
@@ -17,6 +17,7 @@ const routes = {
     '/profile': renderProfile,
     '/wallet': renderWallet,
     '/leaderboard': renderLeaderboard,
+    '/leaderboard/:id': renderLeaderboard,
     '/quests': renderQuests,
     '/community': renderCommunity,
     '/game/:id': renderGameDetail,
@@ -38,6 +39,9 @@ export function initRouter() {
     if ('scrollRestoration' in history) {
         history.scrollRestoration = 'manual';
     }
+
+    // Before the router's own listener: Back buttons read the stamp of the new page
+    initBackNav();
 
     // Listen for hash changes
     globalThis.addEventListener('hashchange', handleRoute);
@@ -135,12 +139,23 @@ function updateActiveNavLink(currentPath) {
     
     navLinks.forEach(link => {
         const route = link.dataset.route;
-        if (route === currentPath || (currentPath.startsWith('/game') && route === '/')) {
+        if (isActiveRoute(route, currentPath)) {
             link.classList.add('active');
         } else {
             link.classList.remove('active');
         }
     });
+}
+
+/**
+ * A nav link is active on its page and on the pages under it (/leaderboard/:id);
+ * game pages belong to Play (/).
+ */
+function isActiveRoute(route, currentPath) {
+    if (!route) return false;
+    if (route === currentPath) return true;
+    if (route === '/') return currentPath.startsWith('/game');
+    return currentPath.startsWith(`${route}/`);
 }
 
 /**

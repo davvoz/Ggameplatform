@@ -1,0 +1,7625 @@
+/* ========================================
+   Arcade Lounge restyle
+   Loaded last. Shell (navbar, phone tab bar) for every page, then each page
+   restyled one at a time under its own root class. Done so far: home (.catalog).
+   ======================================== */
+
+:root {
+    /* The --lx-* colours and fonts are in lounge-tokens.css, shared with auth.html */
+
+    /* The old palette's tokens point at the new one, so every page that styles
+       itself with them follows; hard-coded colours are restyled page by page */
+    --primary-color: var(--lx-amber);
+    --primary-dark: #E89A2C;
+    --primary-light: #FFC870;
+    --accent-green: var(--lx-mint);
+    --success: var(--lx-mint);
+    --background: var(--lx-ground);
+    --background-light: var(--lx-surface);
+    --background-lighter: var(--lx-raised);
+    --text-secondary: var(--lx-muted);
+    --text-muted: var(--lx-dim);
+    --border: var(--lx-line);
+    --border-light: #30355A;
+    --grid-color: transparent;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+
+    /* The chats keep their palette in variables: point them at the new one.
+       Your own messages are the mint of "You" in the leaderboards */
+    --chat-bg: #0F1220;
+    --chat-surface: var(--lx-surface);
+    --chat-header-bg: var(--lx-surface);
+    --chat-input-bg: var(--lx-surface);
+    --bubble-own: #173A30;
+    --bubble-own-dark: #173A30;
+    --bubble-other: var(--lx-raised);
+    --bubble-other-hover: var(--lx-raised);
+    --chat-border: var(--lx-line);
+}
+
+/* ---------- Shell: navbar ---------- */
+
+.navbar {
+    background: rgba(11, 13, 23, 0.94);
+    border-bottom: 1px solid var(--lx-line);
+    box-shadow: none;
+    font-family: var(--lx-body);
+}
+
+.nav-brand h1 {
+    font-family: var(--lx-head);
+    color: var(--lx-ink);
+    text-shadow: none;
+    letter-spacing: -0.01em;
+}
+
+.navbar .nav-link {
+    color: var(--lx-muted);
+    font-weight: 500;
+}
+
+.navbar .nav-link:hover {
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    transform: none;
+}
+
+.navbar .nav-link.active {
+    background: var(--lx-raised);
+    color: var(--lx-amber);
+    box-shadow: none;
+}
+
+/* ---------- Shell: tab bar (phones) ---------- */
+
+.lx-tabbar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .logo-container img {
+        width: 40px;
+        height: 40px;
+    }
+
+    .nav-brand h1 {
+        font-size: 1.2rem;
+    }
+
+    .lx-tabbar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1001;
+        display: flex;
+        justify-content: space-around;
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+        background: rgba(15, 18, 32, 0.97);
+        border-top: 1px solid var(--lx-line);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+        font-family: var(--lx-body);
+    }
+
+    .lx-tabbar .lx-tab {
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 52px;
+        margin: 0;
+        padding: 6px 0 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        border-radius: 12px;
+        background: none;
+        box-shadow: none;
+        color: var(--lx-dim);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.1;
+        text-align: center;
+    }
+
+    .lx-tabbar .lx-tab:hover {
+        background: none;
+        color: var(--lx-ink);
+        transform: none;
+    }
+
+    .lx-tabbar .lx-tab.active {
+        background: none;
+        box-shadow: none;
+        color: var(--lx-amber);
+    }
+
+    .lx-tabbar .lx-tab[hidden] {
+        display: none;
+    }
+
+    .lx-tabbar svg {
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    /* Room for the tab bar; the floating gift sits above it */
+    body {
+        padding-bottom: calc(var(--lx-tabbar-h) + env(safe-area-inset-bottom, 0px));
+        --lx-fab-bottom: calc(var(--lx-tabbar-h) + 16px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* The game starts right under the shorter navbar (49px; in the installed
+       app the navbar also holds the notch area) */
+    .game-player {
+        top: 49px;
+    }
+
+    body.ios-pwa .game-player,
+    html.ios-standalone .game-player,
+    body.display-standalone .game-player {
+        top: calc(49px + env(safe-area-inset-top, 0px));
+    }
+
+    /* While a game runs the tab bar steps aside */
+    body:has(.game-player) .lx-tabbar {
+        display: none;
+    }
+
+    body:has(.game-player) {
+        padding-bottom: 0;
+    }
+}
+
+/* ---------- Shell: user bar (coins, avatar with level ring) ---------- */
+
+.lx-userbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.lx-coins {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 14px 0 10px;
+    border: 1px solid var(--lx-line);
+    border-radius: 22px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    font-family: var(--lx-body);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.lx-coins:hover {
+    color: var(--lx-ink);
+    border-color: #30355A;
+}
+
+.lx-coins[hidden],
+.lx-avatar[hidden],
+.lx-avatar-level[hidden] {
+    display: none;
+}
+
+.lx-coin-icon {
+    width: 22px;
+    height: 22px;
+    fill: var(--lx-amber);
+}
+
+.lx-coin-icon .lx-coin-ring {
+    fill: none;
+    stroke: #8A5A10;
+    stroke-width: 1.6;
+}
+
+.lx-avatar {
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    background: conic-gradient(var(--lx-mint) 0 var(--lx-ring, 0%), var(--lx-line) var(--lx-ring, 0%) 100%);
+    cursor: pointer;
+}
+
+.lx-avatar:focus-visible,
+.lx-coins:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+.lx-avatar-face {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 18px;
+    background: #2A2F4A;
+}
+
+.lx-avatar-img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.lx-person-icon {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: var(--lx-chip-ink);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.lx-avatar-level {
+    position: absolute;
+    right: -4px;
+    bottom: -2px;
+    padding: 2px 4px;
+    border-radius: 6px;
+    background: var(--lx-mint);
+    color: var(--lx-ground);
+    font-family: var(--lx-pixel);
+    font-size: 10px;
+    line-height: 1;
+}
+
+/* The navbar copy is for phones only */
+.lx-userbar--nav {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    /* Coins and avatar replace the hamburger; the avatar opens the same menu */
+    /* Above the open menu (z-index 999), like the hamburger was: a second tap closes it */
+    .navbar .lx-userbar--nav {
+        position: relative;
+        z-index: 1001;
+        display: flex;
+        gap: 8px;
+    }
+
+    .navbar:has(.nav-menu.active) .lx-userbar--nav .lx-avatar {
+        box-shadow: 0 0 0 2px var(--lx-amber);
+    }
+
+    .navbar .nav-toggle {
+        display: none;
+    }
+
+    .lx-userbar--nav .lx-coins {
+        height: 36px;
+        padding: 0 12px 0 8px;
+        gap: 6px;
+        font-size: 14px;
+    }
+
+    .lx-userbar--nav .lx-coin-icon {
+        width: 20px;
+        height: 20px;
+    }
+
+    /* Unclaimed quests or unread chat: the red dot the hamburger showed sits on that tab.
+       nav.js puts its badges on the navbar links, which the account sheet does not show */
+    .lx-tabbar .lx-tab {
+        position: relative;
+    }
+
+    body:has(#questsLink .quest-notification-badge) .lx-tabbar .lx-tab[data-route="/quests"]::after,
+    body:has(#communityLink .community-notification-badge) .lx-tabbar .lx-tab[data-route="/community"]::after {
+        content: '';
+        position: absolute;
+        top: 4px;
+        left: calc(50% + 6px);
+        width: 10px;
+        height: 10px;
+        border: 2px solid var(--lx-ground);
+        border-radius: 50%;
+        background: #D92D48;
+    }
+}
+
+/* ---------- Notification badges ---------- */
+
+/* Unclaimed quests and unread chat: a still red count and a steady glow on the link.
+   navigation.css made the links glow and the badges pop and pulse forever */
+/* A link with something waiting lights up, steadily: no pulse */
+#questsLink:has(.quest-notification-badge),
+#communityLink:has(.community-notification-badge) {
+    animation: none;
+    text-shadow: none;
+}
+
+.navbar #questsLink:has(.quest-notification-badge) {
+    background: rgba(255, 181, 71, 0.10);
+    box-shadow: 0 0 12px rgba(255, 181, 71, 0.35), inset 0 0 0 1px rgba(255, 181, 71, 0.45);
+    color: var(--lx-amber);
+}
+
+.navbar #communityLink:has(.community-notification-badge) {
+    background: rgba(91, 227, 166, 0.10);
+    box-shadow: 0 0 12px rgba(91, 227, 166, 0.35), inset 0 0 0 1px rgba(91, 227, 166, 0.45);
+    color: var(--lx-mint);
+}
+
+/* The current page keeps its own colour under the glow */
+.navbar #questsLink.active:has(.quest-notification-badge),
+.navbar #communityLink.active:has(.community-notification-badge) {
+    background: #2A2410;
+}
+
+.quest-notification-badge,
+.community-notification-badge,
+.community-notification-badge.pulse-animation {
+    border: 0;
+    background: #D92D48;
+    box-shadow: none;
+    color: #fff;
+    font-family: var(--lx-body);
+    animation: none;
+}
+
+/* ---------- Shell: side column (tablets and desktop) ---------- */
+
+/* From tablets up: the old top navbar did not fit below about 900px */
+@media (min-width: 769px) {
+    :root {
+        --lx-side-w: 248px;
+    }
+
+    body {
+        padding-left: var(--lx-side-w);
+    }
+
+    .navbar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: var(--lx-side-w);
+        overflow-y: auto;
+        border-right: 1px solid #1C2034;
+        border-bottom: 0;
+        background: var(--lx-ground);
+        scrollbar-width: none;
+    }
+
+    .navbar .container {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 22px;
+        min-height: 100%;
+        max-width: none;
+        padding: 22px 16px;
+    }
+
+    .navbar .nav-brand {
+        padding: 0 8px;
+    }
+
+    .navbar .logo-container img {
+        width: 36px;
+        height: 36px;
+    }
+
+    .navbar .nav-brand h1 {
+        font-size: 20px;
+    }
+
+    /* Multiplier, level and logout gather at the bottom of the column as one card:
+       the multiplier is its top row, the level its body, logout a quiet link under it */
+    .navbar .nav-menu {
+        flex: 1 1 auto;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+    }
+
+    .navbar .nav-links {
+        flex: 0 0 auto;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        margin-bottom: 22px;
+    }
+
+    /* auth.js shows and hides links with inline display: keep it, size with line-height */
+    .navbar .nav-links .nav-link {
+        height: 46px;
+        padding: 0 12px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 46px;
+    }
+
+    .navbar .nav-links .nav-link.active {
+        background: #2A2410;
+    }
+
+    .navbar .nav-links .nav-link::before {
+        content: '';
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        margin-right: 12px;
+        vertical-align: -6px;
+        background: currentColor;
+        -webkit-mask: var(--lx-icon) center / contain no-repeat;
+        mask: var(--lx-icon) center / contain no-repeat;
+    }
+
+    .navbar .nav-link[data-route="/"] {
+        --lx-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M6 4.5v15l13-7.5z'/%3E%3C/svg%3E");
+    }
+
+    .navbar .nav-link[data-route="/leaderboard"] {
+        --lx-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3'/%3E%3C/svg%3E");
+    }
+
+    .navbar .nav-link[data-route="/quests"] {
+        --lx-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 9 9M12 8a4 4 0 1 0 4 4M12 12l8-8M16 4h4v4'/%3E%3C/svg%3E");
+    }
+
+    .navbar .nav-link[data-route="/community"] {
+        --lx-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M18 14a7 7 0 0 1 4 7'/%3E%3C/svg%3E");
+    }
+
+    .navbar .nav-link[data-route="#/wallet"] {
+        --lx-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h18v12H3zM3 7l2-3h12l2 3M16 13h2'/%3E%3C/svg%3E");
+    }
+
+    .navbar .nav-link[data-route="/profile"] {
+        --lx-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM4 21a8 8 0 0 1 16 0'/%3E%3C/svg%3E");
+    }
+
+}
+
+/* The account card: multiplier on top, level below, then name and logout.
+   The side column shows it at its foot; phones show it as a sheet (below). */
+.navbar .nav-multiplier-card {
+    margin: auto 0 0;
+    height: auto;
+    min-width: 0;
+    justify-content: space-between;
+    padding: 14px 14px 0;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0 !important;
+    background: var(--lx-surface) !important;
+}
+
+.navbar .nav-multiplier-card .multiplier-title {
+    flex-direction: row;
+    gap: 4px;
+    color: var(--lx-muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+
+.navbar .nav-multiplier-card .multiplier-title span {
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.navbar .nav-multiplier-card .multiplier-value {
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: #3A2A10;
+    color: var(--lx-amber);
+    font-family: var(--lx-pixel);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.navbar .nav-level-card {
+    margin: 0;
+    height: auto;
+    min-width: 0;
+    justify-content: flex-start;
+    padding: 10px 14px 14px;
+    border-radius: 0 0 16px 16px;
+    background: var(--lx-surface) !important;
+    border: 1px solid var(--lx-line) !important;
+    border-top: 0 !important;
+    box-shadow: none !important;
+}
+
+.navbar .nav-level-card::before,
+.navbar .nav-multiplier-card::before {
+    display: none;
+}
+
+.navbar .nav-level-card #levelBadgeContainer,
+.navbar .nav-level-card .level-badge-container {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0;
+}
+
+.navbar .nav-level-card .level-color-swatch {
+    display: none;
+}
+
+.navbar .nav-level-card .level-badge-title {
+    gap: 5px;
+    font-family: var(--lx-body);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-shadow: none;
+}
+
+.navbar .nav-level-card .level-badge-number {
+    padding: 0;
+    background: none;
+    font-size: 15px;
+}
+
+.navbar .nav-level-card .level-badge-progress-container {
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.navbar .nav-level-card .level-badge-progress-bar {
+    flex: 1 1 100%;
+    border: 0;
+    background: var(--lx-line);
+    box-shadow: none;
+}
+
+.navbar .nav-level-card .level-badge-progress-fill {
+    border-radius: 3px;
+    background: var(--lx-mint);
+    box-shadow: none;
+}
+
+.navbar .nav-level-card .level-badge-progress-text {
+    color: var(--lx-muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    text-shadow: none;
+}
+
+.nav-install {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--lx-line);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--lx-ink);
+    font: 600 14px var(--lx-body);
+    cursor: pointer;
+}
+
+.nav-install[hidden] {
+    display: none;
+}
+
+.nav-install:hover {
+    background: var(--lx-surface);
+}
+
+.nav-install:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+.navbar .nav-logout {
+    margin: 10px 0 0;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px 0 8px;
+}
+
+.navbar .nav-username-top {
+    overflow: hidden;
+    color: var(--lx-muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.navbar .btn-logout,
+.navbar .btn-logout:hover {
+    padding: 6px 12px;
+    border: 1px solid var(--lx-line);
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--lx-muted);
+    font-family: var(--lx-body);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.navbar .btn-logout:hover {
+    border-color: #FF4D6A;
+    color: #FF8095;
+}
+
+@media (min-width: 769px) {
+
+    .navbar .nav-toggle {
+        display: none;
+    }
+
+    /* Fixed pieces that sat under the old top navbar */
+    .game-player {
+        top: 0;
+        left: var(--lx-side-w);
+    }
+
+    .community {
+        height: calc(100vh - 2 * var(--spacing-xl));
+    }
+}
+
+/* ---------- Foundation: every page ---------- */
+
+body {
+    background: var(--lx-ground);
+    font-family: var(--lx-body);
+}
+
+/* The faint grid at the top of the page: it fades out before the lists and
+   scrolls away with the page */
+body::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 640px;
+    background:
+        linear-gradient(var(--lx-grid) 1px, transparent 1px) center top / 48px 48px,
+        linear-gradient(90deg, var(--lx-grid) 1px, transparent 1px) center top / 48px 48px;
+    mask-image: linear-gradient(#000 25%, transparent);
+    opacity: 1;
+    pointer-events: none;
+}
+
+/* Plain ground behind the chat and a running game */
+body:has(.community)::before,
+body:has(.game-player)::before {
+    content: none;
+}
+
+main h1,
+main h2,
+main h3 {
+    font-family: var(--lx-head);
+    letter-spacing: -0.01em;
+}
+
+/* Shared pieces: tags and error boxes */
+
+main .tag {
+    background: var(--lx-chip);
+    color: var(--lx-chip-ink);
+    border: 0;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 13px;
+}
+
+main .error-message {
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 18px;
+    color: var(--lx-muted);
+}
+
+/* Daily reward: the round button while today's coins wait */
+.daily-login-trigger {
+    position: fixed;
+    right: 20px;
+    bottom: 100px;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+}
+
+.daily-login-trigger:hover {
+    background: #FFC46B;
+}
+
+.daily-login-trigger[hidden] {
+    display: none;
+}
+
+.daily-login-trigger:focus-visible {
+    outline: 2px solid var(--lx-ink);
+    outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+    /* Clear of the tab bar, a game page's Play bar and the chat's Send */
+    .daily-login-trigger {
+        bottom: calc(var(--lx-fab-bottom) + 80px);
+    }
+}
+
+/* ---------- Home ---------- */
+
+.catalog {
+    font-family: var(--lx-body);
+    color: var(--lx-ink);
+}
+
+/* Hero carousel */
+
+.lx-hero {
+    margin: 4px 0 8px;
+}
+
+.lx-hero[hidden] {
+    display: none;
+}
+
+.lx-hero-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    border-radius: 22px;
+}
+
+.lx-hero-track::-webkit-scrollbar {
+    display: none;
+}
+
+.lx-slide {
+    flex: 0 0 100%;
+    min-width: 0;
+    display: flex;
+    scroll-snap-align: start;
+}
+
+/* The empty slide while the games load: as tall as a slide with its body */
+.lx-slide--wait::after {
+    content: '';
+    display: block;
+    padding-bottom: calc(56.25% + 151px);
+}
+
+.lx-slide--game {
+    position: relative;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--lx-line);
+    border-radius: 22px;
+    background: var(--lx-surface);
+}
+
+.lx-slide-cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
+.lx-slide-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px 16px;
+}
+
+.lx-slide-title {
+    margin: 0;
+    font-family: var(--lx-head);
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--lx-ink);
+}
+
+.lx-slide-text {
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.lx-slide-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.lx-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 50px;
+    border-radius: 14px;
+    font-family: var(--lx-body);
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.lx-btn:hover {
+    filter: brightness(1.08);
+}
+
+.lx-btn:active {
+    transform: scale(0.97);
+}
+
+.lx-btn:focus-visible,
+.lx-dot:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+.lx-btn--play {
+    flex: 1 1 auto;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.lx-btn--play svg {
+    fill: currentColor;
+}
+
+.lx-btn--icon {
+    flex: 0 0 50px;
+    background: var(--lx-chip);
+    color: var(--lx-ink);
+}
+
+.lx-btn--icon svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.lx-badges {
+    display: flex;
+    gap: 6px;
+}
+
+.lx-badge {
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: var(--lx-chip);
+    color: var(--lx-chip-ink);
+    font-family: var(--lx-pixel);
+    font-size: 11px;
+    line-height: 1;
+}
+
+.lx-badge--new {
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.lx-badge--steem {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding-block: 2px;
+    background: var(--lx-mint);
+    color: var(--lx-ground);
+}
+
+.lx-badge--steem img {
+    width: 16px;
+    height: 16px;
+}
+
+.lx-hero-dots {
+    display: flex;
+    justify-content: center;
+    margin-top: 6px;
+}
+
+.lx-hero-dots[hidden] {
+    display: none;
+}
+
+.lx-dot {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.lx-dot::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 4px;
+    background: #3A3F5C;
+    transform: translate(-50%, -50%);
+    transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.lx-dot[aria-current="true"]::before {
+    width: 20px;
+    background: var(--lx-amber);
+}
+
+@media (min-width: 769px) {
+    /* The cover fills the slide; title and buttons sit on a dark fade at the bottom */
+    .lx-slide--game {
+        display: block;
+        min-height: 400px;
+    }
+
+    .lx-slide--wait::after {
+        content: none;
+    }
+
+    .lx-slide--game .lx-slide-cover {
+        position: absolute;
+        inset: 0;
+        height: 100%;
+    }
+
+    .lx-slide-body {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        gap: 10px;
+        padding: 80px 32px 28px;
+        background: linear-gradient(to top, rgba(11, 13, 23, 0.96) 35%, rgba(11, 13, 23, 0));
+    }
+
+    .lx-slide-title {
+        font-size: 48px;
+        line-height: 1;
+        letter-spacing: -1px;
+    }
+
+    .lx-slide-text {
+        max-width: 460px;
+        color: #C3C7DD;
+        font-size: 16px;
+        line-height: 1.5;
+    }
+
+    .lx-btn--play {
+        flex: 0 0 auto;
+        height: 52px;
+        padding: 0 28px;
+    }
+
+    .lx-btn--icon {
+        flex-basis: 52px;
+        height: 52px;
+        background: rgba(243, 244, 250, 0.12);
+    }
+}
+
+/* Desktop top bar: search and user bar */
+
+.lx-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.lx-topbar {
+    display: none;
+}
+
+.lx-search {
+    flex: 1 1 280px;
+    max-width: 460px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 14px;
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+    background: var(--lx-surface);
+    color: var(--lx-muted);
+}
+
+.lx-search:focus-within {
+    border-color: var(--lx-amber);
+}
+
+.lx-search-icon {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.lx-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--lx-ink);
+    font: 15px var(--lx-body);
+}
+
+.lx-search-input::placeholder {
+    color: var(--lx-muted);
+}
+
+/* KIJAM's banner, between the ranked row and the catalog. promo-banner.css
+   sizes it by this box's width. */
+.lx-promo {
+    container: promo / inline-size;
+    margin-top: 28px;
+}
+
+.lx-promo .promo-banner {
+    margin: 0;
+    border-radius: 22px;
+}
+
+/* While searching only the results show */
+.catalog.is-searching .lx-home-top,
+.catalog.is-searching .lx-ranked,
+.catalog.is-searching .lx-promo,
+.catalog.is-searching .game-mode-tabs {
+    display: none;
+}
+
+/* Weekly tournament */
+
+.lx-tourney {
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--lx-line);
+    border-radius: 18px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    text-decoration: none;
+}
+
+.lx-tourney:hover {
+    color: var(--lx-ink);
+    border-color: #30355A;
+}
+
+.lx-tourney:focus-visible,
+.lx-quest:focus-visible,
+.lx-rcard:focus-visible,
+.lx-more:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+.lx-tourney-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.lx-tourney-icon {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: #3A2A10;
+}
+
+.lx-tourney-icon svg,
+.lx-chevron {
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.lx-tourney-icon svg {
+    width: 24px;
+    height: 24px;
+    stroke: var(--lx-amber);
+}
+
+.lx-chevron {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    stroke: var(--lx-muted);
+}
+
+.lx-tourney-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lx-tourney-title {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.lx-tourney-sub {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.lx-tourney-sub strong {
+    color: var(--lx-amber);
+    font-weight: 600;
+}
+
+.lx-tourney-sub--wide,
+.lx-clock,
+.lx-tourney-more {
+    display: none;
+}
+
+/* Section heads with a link on the right */
+
+.lx-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 28px 0 12px;
+}
+
+.lx-section-head .lx-section-title {
+    margin: 0;
+    font-size: 20px;
+}
+
+.lx-quests-reset {
+    display: none;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.lx-more,
+.lx-more:hover {
+    color: var(--lx-amber);
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+/* Daily quests */
+
+.lx-quests[hidden],
+.lx-ranked[hidden] {
+    display: none;
+}
+
+.lx-quest-list {
+    padding: 4px 16px;
+    border: 1px solid var(--lx-line);
+    border-radius: 18px;
+    background: var(--lx-surface);
+}
+
+.lx-quest {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--lx-line);
+    color: var(--lx-ink);
+    text-decoration: none;
+}
+
+.lx-quest:last-child {
+    border-bottom: 0;
+}
+
+.lx-quest:hover {
+    color: var(--lx-ink);
+}
+
+.lx-quest img {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: var(--lx-raised);
+}
+
+.lx-quest-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.lx-quest-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.lx-quest-title {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lx-quest-title--full {
+    display: none;
+}
+
+.lx-quest-count {
+    flex: 0 0 auto;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.lx-bar {
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--lx-line);
+}
+
+.lx-bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--lx-mint);
+}
+
+.lx-quest-xp {
+    flex: 0 0 auto;
+    padding: 4px 7px;
+    border-radius: 7px;
+    background: #12332A;
+    color: var(--lx-mint);
+    font-family: var(--lx-pixel);
+    font-size: 11px;
+    line-height: 1;
+}
+
+.lx-quest.is-ready .lx-quest-xp {
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+/* Ranked this week: a shelf on phones, one row of four on desktop */
+
+/* The shelf runs to the screen edges: it undoes the page gutter (8px on phones) */
+.lx-ranked-row {
+    --lx-gutter: var(--spacing-md);
+    display: flex;
+    gap: 12px;
+    margin: 0 calc(-1 * var(--lx-gutter));
+    padding: 0 var(--lx-gutter) 4px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 0 var(--lx-gutter);
+    scrollbar-width: none;
+}
+
+.lx-ranked-row::-webkit-scrollbar {
+    display: none;
+}
+
+.lx-rcard {
+    flex: 0 0 200px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--lx-ink);
+    text-decoration: none;
+    scroll-snap-align: start;
+}
+
+.lx-rcard:hover {
+    color: var(--lx-ink);
+}
+
+.lx-rcard-cover {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--lx-surface);
+}
+
+.lx-rcard-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.2s ease;
+}
+
+.lx-rcard:hover .lx-rcard-cover img {
+    transform: scale(1.03);
+}
+
+/* Bottom left: most covers carry their logo at the top */
+.lx-rchip {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: none;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: rgba(11, 13, 23, 0.8);
+    color: var(--lx-chip-ink);
+    font-family: var(--lx-pixel);
+    font-size: 11px;
+    line-height: 1;
+}
+
+.lx-rchip.is-mine {
+    background: var(--lx-mint);
+    color: var(--lx-ground);
+}
+
+.lx-rcard-title {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lx-rcard-sub {
+    margin-top: -4px;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.lx-rcard-sub.is-mine {
+    color: var(--lx-mint);
+}
+
+.lx-rcard-genre {
+    display: none;
+}
+
+@media (min-width: 769px) {
+    .lx-topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 24px;
+    }
+
+    /* Hero and the side column (tournament, quests) share the first row */
+    .lx-home-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 20px;
+    }
+
+    /* The carousel grows to the side column's height */
+    .lx-home-top .lx-hero:not([hidden]) {
+        flex: 2 1 560px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+    }
+
+    .lx-home-top .lx-hero-track {
+        flex: 1 1 auto;
+    }
+
+    .lx-home-side {
+        flex: 1 1 300px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    .lx-tourney {
+        margin: 0;
+        padding: 20px;
+        border-radius: 20px;
+    }
+
+    .lx-tourney-title {
+        font-family: var(--lx-head);
+        font-size: 18px;
+        font-weight: 700;
+    }
+
+    .lx-chevron,
+    .lx-tourney-sub--phone {
+        display: none;
+    }
+
+    .lx-tourney-sub--wide {
+        display: inline;
+    }
+
+    .lx-clock {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        text-align: center;
+    }
+
+    .lx-clock-cell {
+        display: flex;
+        flex-direction: column;
+        padding: 8px 0;
+        border-radius: 12px;
+        background: #0F1220;
+    }
+
+    .lx-clock-value {
+        color: var(--lx-amber);
+        font-family: var(--lx-head);
+        font-size: 24px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .lx-clock-unit {
+        color: var(--lx-muted);
+        font-size: 12px;
+    }
+
+    .lx-tourney-more {
+        display: block;
+        color: var(--lx-amber);
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    /* Daily quests become one card: full titles, no covers */
+    .lx-quests {
+        padding: 18px 20px;
+        border: 1px solid var(--lx-line);
+        border-radius: 20px;
+        background: var(--lx-surface);
+    }
+
+    .lx-quests .lx-section-head {
+        margin: 0 0 6px;
+    }
+
+    .lx-quests .lx-section-head .lx-section-title {
+        font-size: 18px;
+    }
+
+    .lx-quests-reset {
+        display: inline;
+    }
+
+    .lx-quests .lx-more {
+        display: none;
+    }
+
+    .lx-quest-list {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+    }
+
+    .lx-quest {
+        padding: 10px 0;
+        border-bottom: 0;
+    }
+
+    .lx-quest img,
+    .lx-quest-title--short {
+        display: none;
+    }
+
+    .lx-quest-title--full {
+        display: block;
+    }
+
+    .lx-section-head {
+        margin: 32px 0 14px;
+    }
+
+    .lx-section-head .lx-section-title {
+        font-size: 24px;
+    }
+
+    .lx-ranked-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 20px;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+    }
+
+    .lx-rcard:nth-child(n + 5) {
+        display: none;
+    }
+
+    .lx-rcard-cover {
+        border-radius: 16px;
+    }
+
+    .lx-rchip,
+    .lx-rcard-genre {
+        display: block;
+    }
+
+    .lx-rcard-title {
+        font-size: 16px;
+    }
+
+    .lx-rcard-sub {
+        display: none;
+    }
+
+    .lx-rcard-genre {
+        margin-top: -4px;
+        color: var(--lx-muted);
+        font-size: 13px;
+        text-transform: capitalize;
+    }
+
+    .lx-topbar .lx-coins-value::after {
+        content: ' coins';
+    }
+
+    /* "All games" and the Ranked / Fun / Steem chips share one row: the chip bar
+       (sticky, full width) lies over the title's row and holds its chips on the right */
+    .catalog .lx-all-title {
+        display: flex;
+        align-items: center;
+        height: 54px;
+        margin: 32px 0 -54px;
+        font-size: 24px;
+    }
+
+    .catalog.is-searching .lx-all-title {
+        margin-bottom: 12px;
+    }
+
+}
+
+/* Section title and Ranked / Fun / Steem chips */
+
+.lx-section-title {
+    margin: 22px 0 4px;
+    font-family: var(--lx-head);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--lx-ink);
+}
+
+.catalog .game-mode-tabs {
+    justify-content: flex-start;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 8px 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--lx-ground);
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.catalog .game-mode-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.catalog .game-mode-tabs::before,
+.catalog .game-mode-tabs::after,
+.catalog .game-mode-tabs .tab-shine {
+    display: none;
+}
+
+.catalog .game-mode-tabs.is-stuck {
+    border-radius: 0;
+    box-shadow: 0 10px 18px -8px rgba(0, 0, 0, 0.6);
+}
+
+.catalog .game-mode-tab {
+    flex: 0 0 auto;
+    height: 38px;
+    padding: 0 18px;
+    border: 1px solid var(--lx-line);
+    border-radius: 19px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    font-family: var(--lx-body);
+    font-size: 14px;
+    font-weight: 500;
+    text-shadow: none;
+}
+
+.catalog .game-mode-tab.active {
+    border-color: var(--lx-ink);
+    background: var(--lx-ink);
+    color: var(--lx-ground);
+    font-weight: 600;
+    text-shadow: none;
+}
+
+/* Game grid: cover, title, genre */
+
+.catalog .game-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 22px 16px;
+}
+
+/* Smaller tiles beside the side column, as in the design: six across */
+@media (min-width: 769px) {
+    .catalog .game-grid {
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 20px 16px;
+    }
+
+    /* The chip bar lies over the "All games" row (see .lx-all-title): chips on the
+       right, see-through until it sticks to the top */
+    .catalog .game-mode-tabs {
+        justify-content: flex-end;
+        background: transparent;
+        pointer-events: none;
+    }
+
+    .catalog .game-mode-tab {
+        pointer-events: auto;
+    }
+
+    .catalog .game-mode-tabs.is-stuck {
+        background: var(--lx-ground);
+        pointer-events: auto;
+    }
+}
+
+.catalog .game-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.catalog .game-card:hover,
+.catalog .game-card.campaign-active,
+.catalog .game-card.campaign-active:hover {
+    transform: none;
+    border: 0;
+    box-shadow: none;
+}
+
+.catalog .game-card.campaign-active::before {
+    display: none;
+}
+
+.catalog .game-thumbnail {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    background: var(--lx-surface);
+}
+
+.catalog .game-card.campaign-active .game-thumbnail {
+    box-shadow: 0 0 0 2px var(--campaign-color, var(--lx-amber));
+}
+
+.catalog .game-card:hover .game-thumbnail img {
+    transform: scale(1.03);
+}
+
+.catalog .game-overlay {
+    display: none;
+}
+
+@media (hover: hover) {
+    .catalog .game-overlay {
+        display: flex;
+        background: rgba(11, 13, 23, 0.5);
+    }
+
+    .catalog .play-btn {
+        padding: 10px 22px;
+        border-radius: 12px;
+        background: var(--lx-amber);
+        color: var(--lx-amber-ink);
+        font-family: var(--lx-body);
+        font-weight: 700;
+    }
+
+    .catalog .play-btn:hover {
+        background: var(--lx-amber);
+        box-shadow: none;
+        filter: brightness(1.08);
+    }
+}
+
+.catalog .game-info {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0;
+}
+
+.catalog .game-title {
+    margin: 0;
+    font-family: var(--lx-body);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.catalog .game-description,
+.catalog .game-author,
+.catalog .game-tags {
+    display: none;
+}
+
+.catalog .game-meta {
+    display: block;
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 13px;
+    text-transform: capitalize;
+}
+
+/* Badges sit on the cover */
+.catalog .game-badges {
+    top: 8px;
+    left: 8px;
+    right: auto;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+/* The External badge now sits on the cover, so the title needs no room for it */
+.catalog .steem-game-card .game-title {
+    padding-right: 0;
+}
+
+.catalog .steem-rewards-badge,
+.catalog .coin-rewards-badge,
+.catalog .external-game-badge,
+.catalog .campaign-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: rgba(11, 13, 23, 0.82);
+    color: var(--lx-chip-ink);
+    font-family: var(--lx-pixel);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1;
+    box-shadow: none;
+    animation: none;
+}
+
+.catalog .campaign-badge {
+    background: var(--campaign-color, var(--lx-amber));
+    color: #fff;
+}
+
+.catalog .steem-rewards-icon {
+    width: 12px;
+    height: 12px;
+}
+
+.catalog .campaign-xp-ribbon {
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    right: auto;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: var(--lx-mint);
+    animation: none;
+}
+
+.catalog .campaign-xp-value {
+    color: var(--lx-ground);
+    font-family: var(--lx-pixel);
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-shadow: none;
+}
+
+/* Campaign: one quiet line under the title, the cover already carries its chips */
+.catalog .campaign-banner {
+    min-width: 0;
+    margin-top: 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    gap: 6px;
+}
+
+.catalog .campaign-banner-icon {
+    font-size: 12px;
+    animation: none;
+}
+
+.catalog .campaign-banner-desc {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--campaign-color, var(--lx-amber));
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.catalog .campaign-banner-countdown {
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--lx-muted);
+    font-family: var(--lx-body);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-shadow: none;
+    animation: none;
+}
+
+@media (max-width: 768px) {
+    /* The navbar is shorter now (smaller logo): pull the page up to match */
+    .catalog {
+        padding-top: calc(var(--spacing-lg) + 45px);
+        padding-inline: var(--spacing-sm);
+    }
+
+    body.ios-pwa .catalog,
+    html.ios-standalone .catalog,
+    body.display-standalone .catalog {
+        padding-top: calc(var(--spacing-lg) + 1.5rem + 70px);
+    }
+
+    /* On phones a slide is the cover, the title and the buttons */
+    .lx-slide-text {
+        display: none;
+    }
+
+    .catalog .game-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 12px;
+    }
+
+    .catalog .game-title {
+        font-size: 14px;
+    }
+
+    .catalog .game-meta {
+        font-size: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lx-btn,
+    .lx-dot::before,
+    .lx-rcard-cover img,
+    .catalog .game-thumbnail img {
+        transition: none;
+    }
+}
+
+/* ---------- Game page (#/game/:id) ---------- */
+
+.gd-page {
+    max-width: 1040px;
+    padding-top: 24px;
+    color: var(--lx-ink);
+}
+
+.gd-page--loading {
+    min-height: 60vh;
+}
+
+.gd-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: center;
+    margin-bottom: 28px;
+}
+
+.gd-cover {
+    position: relative;
+}
+
+.gd-cover-img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 18px;
+    background: var(--lx-surface);
+}
+
+.gd-round {
+    position: absolute;
+    top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    background: rgba(11, 13, 23, 0.72);
+    color: var(--lx-ink);
+    cursor: pointer;
+}
+
+.gd-round:hover {
+    background: rgba(11, 13, 23, 0.9);
+}
+
+.gd-back {
+    left: 14px;
+}
+
+.gd-share {
+    right: 14px;
+}
+
+.gd-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.gd-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.gd-chip {
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--lx-chip);
+    color: var(--lx-chip-ink);
+    font: 11px var(--lx-pixel);
+    text-transform: uppercase;
+}
+
+.gd-title {
+    margin: 0;
+    font: 700 40px/1.1 var(--lx-head);
+    letter-spacing: -0.5px;
+}
+
+.gd-subtitle {
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+}
+
+.gd-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.gd-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 10px 12px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+}
+
+.gd-stat-label {
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+.gd-stat-value {
+    font: 700 20px var(--lx-head);
+    white-space: nowrap;
+}
+
+.gd-play-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.gd-pool {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.gd-pool-label {
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+.gd-pool-value {
+    font: 700 16px var(--lx-head);
+}
+
+.gd-play {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    max-width: 280px;
+    height: 54px;
+    padding: 0 28px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    font: 700 17px var(--lx-body);
+    cursor: pointer;
+}
+
+.gd-play:hover {
+    background: #FFC46B;
+}
+
+.gd-play-bar--solo .gd-play {
+    flex: 0 1 280px;
+}
+
+/* Sections */
+.gd-tabs {
+    display: flex;
+    max-width: 520px;
+    padding: 4px;
+    margin-bottom: 16px;
+    background: var(--lx-surface);
+    border-radius: 14px;
+}
+
+.gd-tab {
+    flex: 1;
+    height: 40px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--lx-muted);
+    font: 500 14px var(--lx-body);
+    cursor: pointer;
+}
+
+.gd-tab[aria-selected="true"] {
+    background: #2A2F4A;
+    color: var(--lx-ink);
+    font-weight: 600;
+}
+
+.gd-tab:focus-visible,
+.gd-round:focus-visible,
+.gd-play:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+.gd-panel {
+    max-width: 720px;
+}
+
+.gd-panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font: 700 18px var(--lx-head);
+}
+
+.gd-panel-meta {
+    color: var(--lx-muted);
+    font: 500 13px var(--lx-body);
+}
+
+.gd-gap {
+    padding: 2px 0 2px 22px;
+    color: var(--lx-dim);
+    font: 12px var(--lx-pixel);
+}
+
+.gd-empty {
+    padding: 24px 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+}
+
+.gd-more {
+    display: inline-block;
+    margin-top: 14px;
+    color: var(--lx-amber);
+    font-weight: 600;
+    font-size: 14px;
+    text-decoration: none;
+}
+
+.gd-more:hover {
+    color: #FFD08A;
+}
+
+/* Quests of the game */
+.gd-quests {
+    display: grid;
+    gap: 10px;
+}
+
+.gd-quest {
+    padding: 14px 16px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+}
+
+.gd-quest--ready {
+    border-color: rgba(91, 227, 166, 0.5);
+}
+
+.gd-quest--claimed {
+    opacity: 0.6;
+}
+
+.gd-quest-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.gd-quest-title {
+    margin: 0;
+    font: 600 15px var(--lx-body);
+}
+
+.gd-quest-badge {
+    flex-shrink: 0;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--lx-chip);
+    color: var(--lx-chip-ink);
+    font: 11px var(--lx-pixel);
+    text-transform: uppercase;
+}
+
+.gd-quest-badge--ready {
+    background: var(--lx-mint);
+    color: var(--lx-ground);
+}
+
+.gd-quest-text {
+    margin: 4px 0 0;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.gd-quest-bar {
+    height: 6px;
+    margin-top: 12px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--lx-raised);
+}
+
+.gd-quest-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--lx-amber);
+}
+
+.gd-quest--ready .gd-quest-bar span {
+    background: var(--lx-mint);
+}
+
+.gd-quest-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.gd-quest-count {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.gd-quest-prizes {
+    display: flex;
+    gap: 6px;
+}
+
+/* About */
+.gd-about-title {
+    margin: 20px 0 6px;
+    font: 700 16px var(--lx-head);
+}
+
+.gd-about-text {
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+    line-height: 1.65;
+}
+
+.gd-about-list {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--lx-muted);
+    font-size: 15px;
+    line-height: 1.65;
+}
+
+.gd-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    margin: 22px 0 0;
+}
+
+.gd-fact {
+    padding: 10px 12px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 12px;
+}
+
+.gd-fact dt {
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+.gd-fact dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+}
+
+.gd-notice {
+    position: fixed;
+    z-index: 50;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    border: 1px solid var(--lx-line);
+    color: var(--lx-ink);
+    font-size: 14px;
+}
+
+.gd-notice[hidden] {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    /* Below the fixed navbar; room at the bottom for the Play bar */
+    .gd-page {
+        padding: 52px 0 calc(var(--lx-tabbar-h) + 96px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .gd-hero {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+
+    /* The cover runs edge to edge (#app keeps 8px at the sides) */
+    .gd-cover {
+        margin: 0 -8px;
+    }
+
+    .gd-cover-img {
+        border-radius: 0;
+    }
+
+    .gd-head {
+        padding: 0 8px;
+    }
+
+    .gd-title {
+        font-size: 28px;
+    }
+
+    .gd-subtitle {
+        font-size: 14px;
+    }
+
+    .gd-stat-value {
+        font-size: 18px;
+    }
+
+    /* Prize pool and Play stay above the tab bar */
+    .gd-play-bar {
+        position: fixed;
+        z-index: 20;
+        left: 0;
+        right: 0;
+        bottom: calc(var(--lx-tabbar-h) + env(safe-area-inset-bottom, 0px));
+        gap: 12px;
+        margin: 0;
+        padding: 12px 16px;
+        background: #0F1220;
+        border-top: 1px solid var(--lx-line);
+    }
+
+    .gd-play,
+    .gd-play-bar--solo .gd-play {
+        flex: 1;
+        max-width: none;
+    }
+
+    .gd-tabs {
+        max-width: none;
+        margin: 0 8px 14px;
+    }
+
+    .gd-panel {
+        padding: 0 8px;
+    }
+
+    .gd-notice {
+        bottom: calc(var(--lx-tabbar-h) + 96px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* The floating buttons rise above the Play bar */
+    body:has(.gd-page) {
+        --lx-fab-bottom: calc(var(--lx-tabbar-h) + 92px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* ---------- Leaderboard (#/leaderboard) ---------- */
+
+.leaderboard-page {
+    max-width: 880px;
+    color: var(--lx-ink);
+}
+
+/* No entrances on tab or game switch: the ranking is just there */
+.leaderboard-page .leaderboard-content > * {
+    animation: none;
+}
+
+.leaderboard-page .leaderboard-header {
+    text-align: left;
+    margin-bottom: 18px;
+}
+
+.leaderboard-page .leaderboard-header h1 {
+    margin: 0 0 4px;
+    font: 700 32px var(--lx-head);
+    letter-spacing: -0.5px;
+}
+
+.leaderboard-page .leaderboard-subtitle {
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+}
+
+/* This week / Ends in: two tiles */
+
+.leaderboard-page .week-info-card {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 18px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
+.leaderboard-page .week-dates,
+.leaderboard-page .week-countdown {
+    gap: 2px;
+    padding: 10px 14px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+    text-align: left;
+}
+
+.leaderboard-page .week-label,
+.leaderboard-page .countdown-label {
+    color: var(--lx-muted);
+    font-size: 12px;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.leaderboard-page .week-range,
+.leaderboard-page .countdown-value {
+    color: var(--lx-ink);
+    font: 700 18px var(--lx-head);
+    text-shadow: none;
+}
+
+.leaderboard-page .countdown-value {
+    color: var(--lx-amber);
+}
+
+/* Game picker */
+
+.leaderboard-page .game-selector {
+    margin-bottom: 14px;
+}
+
+.leaderboard-page .game-carousel-item {
+    opacity: 1;
+    color: var(--lx-dim);
+    transition: none;
+}
+
+.leaderboard-page .game-carousel-thumb {
+    border-radius: 12px;
+    border-color: transparent;
+    transition: none;
+}
+
+.leaderboard-page .game-carousel-item:hover .game-carousel-thumb {
+    border-color: var(--lx-line);
+    transform: none;
+}
+
+.leaderboard-page .game-carousel-item.active .game-carousel-thumb {
+    border-color: var(--lx-amber);
+    box-shadow: 0 0 0 1px var(--lx-amber);
+}
+
+.leaderboard-page .game-carousel-item.active .game-carousel-name {
+    color: var(--lx-ink);
+}
+
+/* Weekly / All-time / Winners as a segmented control */
+
+.leaderboard-page .leaderboard-tabs {
+    gap: 0;
+    padding: 4px;
+    margin-bottom: 14px;
+    background: var(--lx-surface);
+    border: 0;
+    border-radius: 14px;
+}
+
+.leaderboard-page .tab-btn {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 8px;
+    bottom: 0;
+    border: 0;
+    border-radius: 10px;
+    color: var(--lx-muted);
+    font: 500 14px var(--lx-body);
+    transition: none;
+}
+
+.leaderboard-page .tab-btn:hover {
+    color: var(--lx-ink);
+    background: none;
+}
+
+.leaderboard-page .tab-btn.active {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+    font-weight: 600;
+}
+
+/* Ranking rows (js/leaderboard/rankList.js) */
+
+.lx-rank-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+}
+
+.lx-rank-row {
+    display: grid;
+    grid-template-columns: 28px 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+}
+
+a.lx-rank-row:hover {
+    background: var(--lx-raised);
+}
+
+.lx-rank-row:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: -2px;
+}
+
+.lx-rank-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
+    background: #23284A;
+    color: var(--lx-chip-ink);
+    font: 400 12px var(--lx-pixel);
+}
+
+.lx-rank-row--gold .lx-rank-num {
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.lx-rank-row--silver .lx-rank-num {
+    background: var(--lx-chip-ink);
+    color: var(--lx-amber-ink);
+}
+
+.lx-rank-row--bronze .lx-rank-num {
+    background: #D98A5B;
+    color: var(--lx-amber-ink);
+}
+
+.lx-rank-row.is-me {
+    background: #12332A;
+}
+
+.lx-rank-row.is-me .lx-rank-num {
+    background: var(--lx-mint);
+    color: var(--lx-ground);
+}
+
+.lx-rank-avatar {
+    display: flex;
+    width: 36px;
+    height: 36px;
+}
+
+.lx-rank-img {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.lx-rank-img--fallback {
+    align-items: center;
+    justify-content: center;
+    background: var(--lx-raised);
+    font-size: 18px;
+}
+
+span.lx-rank-img--fallback:not([style*="none"]) {
+    display: inline-flex;
+}
+
+.lx-rank-who {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.lx-rank-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.lx-rank-name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lx-rank-you {
+    flex: none;
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: var(--lx-mint);
+    color: var(--lx-ground);
+    font: 400 10px var(--lx-pixel);
+}
+
+.lx-rank-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.lx-rank-games {
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+.lx-prize {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.lx-prize--xp {
+    background: #1D3038;
+    color: var(--lx-mint);
+}
+
+.lx-prize--coins {
+    background: #312B2D;
+    color: var(--lx-amber);
+}
+
+.lx-prize--steem {
+    background: #202B43;
+    color: #8FC6FF;
+}
+
+.lx-prize--paid {
+    background: #1D3038;
+    color: var(--lx-mint);
+}
+
+.lx-rank-score {
+    font: 700 16px var(--lx-head);
+    text-align: right;
+}
+
+/* No scores yet */
+
+.leaderboard-page .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 40px 20px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+    color: var(--lx-muted);
+    font-size: 15px;
+}
+
+.leaderboard-page .empty-state p {
+    margin: 0;
+}
+
+.lx-empty-play {
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 14px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.lx-empty-play:hover {
+    color: var(--lx-amber-ink);
+    background: #FFC46B;
+}
+
+/* Winners history: one folded card per past week */
+
+.leaderboard-page .winners-history {
+    gap: 8px;
+}
+
+.leaderboard-page .week-group {
+    margin: 0;
+    padding: 0;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+}
+
+.leaderboard-page .week-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 0 18px;
+    color: var(--lx-ink);
+    font: 600 16px var(--lx-head);
+    list-style: none;
+    cursor: pointer;
+    transition: none;
+}
+
+.leaderboard-page .week-title::-webkit-details-marker {
+    display: none;
+}
+
+.leaderboard-page .week-title::after {
+    content: '';
+    width: 9px;
+    height: 9px;
+    margin: 0 4px 4px 12px;
+    border: solid var(--lx-muted);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.leaderboard-page .week-group[open] .week-title::after {
+    margin-bottom: -4px;
+    transform: rotate(-135deg);
+}
+
+.leaderboard-page .week-group .lx-rank-list {
+    padding: 0 6px 6px;
+    background: none;
+    border: 0;
+}
+
+@media (max-width: 768px) {
+    .leaderboard-page {
+        padding-top: calc(var(--spacing-md) + 60px);
+        padding-left: var(--spacing-md);
+        padding-right: var(--spacing-md);
+    }
+
+    .leaderboard-page .leaderboard-header h1 {
+        font-size: 28px;
+    }
+
+    .leaderboard-page .week-range,
+    .leaderboard-page .countdown-value {
+        font-size: 16px;
+    }
+
+    .leaderboard-page .leaderboard-tabs {
+        flex-wrap: nowrap;
+    }
+
+    .leaderboard-page .tab-btn {
+        font-size: 13px;
+        padding: 0 4px;
+    }
+
+    .lx-rank-row {
+        gap: 10px;
+        padding: 8px;
+    }
+}
+
+/* ---------- Quests (#/quests) ---------- */
+
+.quests {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 32px var(--spacing-md) 0;
+    color: var(--lx-ink);
+}
+
+.quests .quests-hero {
+    min-height: 0;
+    display: block;
+    margin-bottom: 20px;
+    overflow: visible;
+}
+
+.quests .hero-background {
+    display: none;
+}
+
+.quests .hero-content {
+    max-width: none;
+    padding: 0;
+    text-align: left;
+    transform: none;
+    opacity: 1;
+}
+
+/* auth.css paints every .hero-title with a gradient: plain ink here */
+.quests .hero-title {
+    display: block;
+    margin: 0 0 4px;
+    background: none;
+    color: var(--lx-ink);
+    -webkit-text-fill-color: currentColor;
+    font: 700 32px var(--lx-head);
+    letter-spacing: -0.5px;
+    line-height: 1.15;
+}
+
+.quests .hero-description {
+    margin: 0 0 18px;
+    max-width: none;
+    color: var(--lx-muted);
+    font-size: 15px;
+}
+
+.quests .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    max-width: 640px;
+    margin: 0;
+    padding: 0;
+}
+
+.quests .hero-stat,
+.quests .hero-stat-highlight,
+.quests .hero-stat-xp {
+    padding: 10px 14px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+    box-shadow: none;
+    text-align: left;
+    transform: none;
+}
+
+.quests .hero-stat::before {
+    display: none;
+}
+
+.quests .hero-stat-value {
+    font: 700 22px var(--lx-head);
+    color: var(--lx-ink);
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    text-shadow: none;
+}
+
+.quests .hero-stat-highlight .hero-stat-value {
+    color: var(--lx-amber);
+}
+
+.quests .hero-stat-xp .hero-stat-value {
+    color: var(--lx-mint);
+}
+
+.quests .hero-stat-label {
+    color: var(--lx-muted);
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* Platform / Games / Claimable / Claimed as a segmented control, like the leaderboard */
+
+.quests .quest-filters {
+    display: flex;
+    gap: 0;
+    max-width: none;
+    margin: 0 0 18px;
+    padding: 4px;
+    background: var(--lx-surface);
+    border: 0;
+    border-radius: 14px;
+}
+
+.quests .quest-filter-btn {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    padding: 0 4px;
+    background: none;
+    color: var(--lx-muted);
+    border: 0;
+    border-radius: 10px;
+    box-shadow: none;
+    transform: none;
+    font: 500 14px var(--lx-body);
+}
+
+.quests .quest-filter-btn::before {
+    display: none;
+}
+
+.quests .quest-filter-btn:hover {
+    color: var(--lx-ink);
+    background: none;
+    transform: none;
+    box-shadow: none;
+}
+
+.quests .quest-filter-btn.active {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+    font-weight: 600;
+    box-shadow: none;
+    transform: none;
+}
+
+/* Rewards waiting: the Claimable tab's text turns amber (quest-hero.css also tinted its background) */
+.quests .quest-filter-btn[data-filter="ready"].has-unclaimed {
+    background: none;
+    color: var(--lx-amber);
+    box-shadow: none;
+}
+
+.quests .quest-filter-btn[data-filter="ready"].has-unclaimed.active {
+    background: var(--lx-raised);
+}
+
+/* The quests page does not move: no entrances, pulses, floats, count-ups or hover slides.
+   quest-hero.css starts the cards at opacity 0 for an entrance that no longer runs. */
+.quests *,
+.quests *::before,
+.quests *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+.quests .quest-card {
+    opacity: 1;
+    transform: none;
+}
+
+/* Quest cards */
+
+.quests .quests-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-width: none;
+    padding: 0;
+}
+
+.quests .quests-list > :not(.quest-card) {
+    grid-column: 1 / -1;
+}
+
+/* Games filter: one heading per game */
+.quests .quest-group-title {
+    margin: 14px 0 0;
+    color: var(--lx-ink);
+    font: 600 18px var(--lx-head);
+}
+
+.quests .quest-group-title:first-child {
+    margin-top: 0;
+}
+
+.quests .quests-empty-message {
+    margin: 0;
+    padding: 40px 20px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+}
+
+.quests .empty-text {
+    margin-bottom: 4px;
+    color: var(--lx-ink);
+    font: 600 17px var(--lx-head);
+}
+
+.quests .empty-subtext {
+    color: var(--lx-muted);
+    font-size: 14px;
+    opacity: 1;
+}
+
+.quests .quest-card,
+.quests .quest-card[data-quest-status="active"] {
+    padding: 16px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+}
+
+.quests .quest-card::before,
+.quests .quest-card.ready-to-claim::after,
+.quests .quest-card.claimed::after {
+    display: none;
+}
+
+.quests .quest-card:hover {
+    transform: none;
+    border-color: #30355A;
+    box-shadow: none;
+}
+
+.quests .quest-card.ready-to-claim {
+    border: 1px solid var(--lx-amber);
+    background: linear-gradient(180deg, rgba(255, 181, 71, 0.1), var(--lx-surface) 60%);
+    box-shadow: none;
+    animation: none;
+}
+
+
+.quests .quest-card.claimed {
+    background: var(--lx-surface);
+    border-color: var(--lx-line);
+}
+
+.quests .quest-title {
+    font: 600 16px var(--lx-head);
+    text-shadow: none;
+}
+
+.quests .quest-card.ready-to-claim .quest-title {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    color: var(--lx-ink);
+    animation: none;
+}
+
+.quests .quest-description {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.quests .quest-info {
+    gap: 6px;
+}
+
+.quests .quest-daily-badge {
+    margin: 0;
+    padding: 3px 10px;
+    background: var(--lx-chip);
+    color: var(--lx-chip-ink);
+    border-radius: 999px;
+    box-shadow: none;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.quests .quest-ready-badge,
+.quests .quest-claimed-badge {
+    padding: 3px 10px;
+    border: 0;
+    border-radius: 999px;
+    box-shadow: none;
+    font-size: 12px;
+    animation: none;
+}
+
+.quests .quest-ready-badge {
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.quests .quest-claimed-badge {
+    background: rgba(91, 227, 166, 0.14);
+    color: var(--lx-mint);
+}
+
+.quests .quest-progress {
+    padding: 0;
+    background: none;
+}
+
+.quests .progress-info {
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--lx-muted);
+}
+
+.quests .progress-bar {
+    height: 6px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 3px;
+    box-shadow: none;
+}
+
+.quests .progress-fill,
+.quests .quest-card.ready-to-claim .progress-fill {
+    background: var(--lx-amber);
+    box-shadow: none;
+    animation: none;
+}
+
+.quests .progress-fill::before {
+    display: none;
+}
+
+.quests .quest-card.claimed .progress-fill {
+    background: var(--lx-mint);
+}
+
+.quests .quest-rewards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.quests .claim-btn {
+    height: 48px;
+    padding: 0 20px;
+    margin-top: 6px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    border-radius: 14px;
+    box-shadow: none;
+    font: 700 15px var(--lx-body);
+    animation: none;
+}
+
+.quests .claim-btn::before {
+    display: none;
+}
+
+.quests .scroll-to-top {
+    background: var(--lx-raised);
+    border-color: var(--lx-line);
+    color: var(--lx-ink);
+}
+
+@media (max-width: 768px) {
+    .quests {
+        padding-top: calc(var(--spacing-md) + 60px);
+    }
+
+    .quests .quests-hero {
+        padding: 0;
+        margin-bottom: 16px;
+    }
+
+    .quests .hero-title {
+        font-size: 28px;
+    }
+
+    .quests .hero-description {
+        font-size: 14px;
+        margin-bottom: 14px;
+    }
+
+    .quests .hero-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .quests .hero-stat,
+    .quests .hero-stat-highlight,
+    .quests .hero-stat-xp {
+        padding: 8px 10px;
+    }
+
+    .quests .hero-stat-value {
+        font-size: 18px;
+    }
+
+    .quests .hero-stat-label {
+        font-size: 11px;
+    }
+
+    .quests .quest-filter-btn {
+        font-size: 13px;
+    }
+
+    .quests .quests-list {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .quests .scroll-to-top {
+        bottom: calc(var(--lx-tabbar-h) + 16px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* ---------- Community (#/community) ---------- */
+
+.community {
+    max-width: 880px;
+    color: var(--lx-ink);
+    font-family: var(--lx-body);
+}
+
+/* Nothing slides, fades or pulses here; only the loading spinner turns */
+.community *:not(.cs-spinner),
+.community *::before,
+.community *::after,
+.community-chat-section.active,
+.community-stats-section.active,
+.community-messages-section.active {
+    animation: none;
+    transition: none;
+}
+
+.community .cs-fade-in {
+    opacity: 1;
+    transform: none;
+}
+
+/* Chat / Messages / Stats as a segmented control */
+.community .community-nav-tabs {
+    gap: 4px;
+    margin: 16px var(--spacing-md) 0;
+    padding: 4px;
+    background: var(--lx-surface);
+    border: 0;
+    border-radius: 14px;
+}
+
+.community .community-nav-tab {
+    position: relative;
+    height: 40px;
+    padding: 0 8px;
+    border-radius: 10px;
+    color: var(--lx-muted);
+    font: 500 14px var(--lx-body);
+}
+
+.community .community-nav-tab::after {
+    display: none;
+}
+
+.community .community-nav-tab:hover {
+    background: none;
+    color: var(--lx-ink);
+}
+
+.community .community-nav-tab.active {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+    font-weight: 600;
+}
+
+.community .chat-tab-badge,
+.community .messages-tab-badge {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 8px;
+    height: 8px;
+    margin-left: 6px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #D92D48;
+    box-shadow: none;
+    vertical-align: middle;
+}
+
+.community .chat-tab-badge,
+.community .messages-tab-badge:empty {
+    width: 8px;
+}
+
+.community .messages-tab-badge:not(:empty) {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    color: #fff;
+    font: 700 11px var(--lx-body);
+}
+
+/* ----- Public chat and private conversation: one look ----- */
+
+.community .chat-wrapper,
+.community .pm-chat-area {
+    position: relative;
+    background: var(--chat-bg);
+    border: 1px solid var(--lx-line);
+    border-radius: 18px;
+    box-shadow: none;
+    overflow: hidden;
+}
+
+.community .pm-chat-area {
+    flex: 1;
+}
+
+.community .chat-header,
+.community .pm-chat-header {
+    min-height: 64px;
+    padding: 10px 16px;
+    background: var(--lx-surface);
+    border-bottom: 1px solid var(--lx-line);
+    border-radius: 0;
+}
+
+.community .chat-header-title {
+    margin: 0;
+    color: var(--lx-ink);
+    font: 700 17px var(--lx-head);
+}
+
+.community .chat-header-status {
+    gap: 8px;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+/* The connection dot stays still */
+.community .chat-header-status .status-indicator {
+    animation: none;
+}
+
+.community .chat-header-status .online-count {
+    padding-left: 8px;
+    border-left: 1px solid var(--lx-line);
+    color: var(--lx-muted);
+}
+
+.community .chat-messages,
+.community .pm-chat-messages {
+    gap: 2px;
+    padding: 16px;
+}
+
+.community .chat-message {
+    max-width: 72%;
+}
+
+.community .pm-message {
+    max-width: 72%;
+}
+
+/* Your own messages: no name, no avatar, mint bubble on the right */
+.community .chat-message.own-message .message-header,
+.community .chat-message.own-message .message-avatar {
+    display: none;
+}
+
+.community .message-avatar {
+    width: 32px;
+    height: 32px;
+    align-self: flex-end;
+}
+
+.community .message-avatar--clickable:hover {
+    transform: none;
+    box-shadow: 0 0 0 2px var(--lx-line);
+}
+
+.community .message-bubble,
+.community .pm-message-bubble {
+    padding: 8px 12px;
+    background: var(--bubble-other);
+    border-radius: 16px 16px 16px 4px;
+}
+
+.community .chat-message.own-message .message-bubble,
+.community .pm-message--own .pm-message-bubble {
+    background: var(--bubble-own);
+    border-radius: 16px 16px 4px 16px;
+}
+
+.community .message-bubble:hover {
+    background: var(--bubble-other);
+}
+
+.community .chat-message.own-message .message-bubble:hover {
+    background: var(--bubble-own);
+}
+
+.community .message-username,
+.community .reply-quote-username,
+.community .reply-preview-username,
+.community .pm-reply-quote-username,
+.community .pm-reply-preview-username {
+    color: var(--lx-amber);
+    font: 600 13px var(--lx-body);
+}
+
+.community .message-text,
+.community .pm-message-text,
+.community .chat-message.own-message .message-text {
+    color: var(--lx-ink);
+    font-size: 15px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.community .message-text a,
+.community .pm-message-text a {
+    color: #8FC6FF;
+}
+
+.community .chat-message.own-message .message-text a,
+.community .pm-message--own .pm-message-text a {
+    color: var(--lx-mint);
+}
+
+.community .message-time,
+.community .pm-message-time,
+.community .chat-message.own-message .message-time,
+.community .pm-message--own .pm-message-time {
+    color: var(--lx-dim);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The quote is a button: a tap jumps to the quoted message */
+.community .reply-quote,
+.community .pm-reply-quote,
+.community .pm-message--own .pm-reply-quote {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+    margin: 2px 0 6px;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 0;
+    border-left: 3px solid var(--lx-amber);
+    border-radius: 8px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.community .reply-quote:hover,
+.community .pm-reply-quote:hover {
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.community .reply-quote-text,
+.community .pm-reply-quote-text {
+    overflow: hidden;
+    color: var(--lx-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ----- Runs of messages and day dividers ----- */
+
+/* The row hugs avatar + bubble, so the action bar sits by the bubble */
+.community .chat-message,
+.community .pm-message {
+    position: relative;
+    width: fit-content;
+}
+
+.community .chat-message.is-first,
+.community .pm-message.is-first {
+    margin-top: 10px;
+}
+
+.community .chat-message:not(.is-first) .message-header {
+    display: none;
+}
+
+/* Only the last message of a run shows the avatar; the others keep its space */
+.community .chat-message:not(.is-last) .message-avatar {
+    visibility: hidden;
+}
+
+.community .chat-message:not(.is-last) .message-bubble,
+.community .pm-message:not(.is-last) .pm-message-bubble,
+.community .chat-message.own-message:not(.is-last) .message-bubble,
+.community .pm-message--own:not(.is-last) .pm-message-bubble {
+    border-radius: 16px;
+}
+
+.community .chat-day {
+    display: flex;
+    justify-content: center;
+    margin: 14px 0 4px;
+}
+
+.community .chat-day:first-child {
+    margin-top: 0;
+}
+
+.community .chat-day span {
+    padding: 4px 12px;
+    background: var(--lx-surface);
+    border: 1px solid var(--lx-line);
+    border-radius: 999px;
+    color: var(--lx-muted);
+    font: 600 12px var(--lx-body);
+}
+
+.community .is-highlighted .message-bubble,
+.community .is-highlighted .pm-message-bubble {
+    box-shadow: 0 0 0 2px var(--lx-amber);
+}
+
+/* ----- Reply / Edit / Copy ----- */
+
+/* On a phone a tap opens the bar under the bubble, in the flow: it covers nothing */
+.community .msg-actions {
+    display: none;
+    flex-basis: 100%;
+    gap: 6px;
+    padding-top: 6px;
+}
+
+.community .is-actions-open {
+    flex-wrap: wrap;
+}
+
+.community .is-actions-open .msg-actions {
+    display: flex;
+}
+
+.community .own-message .msg-actions,
+.community .pm-message--own .msg-actions {
+    justify-content: flex-end;
+}
+
+/* Under the bubble, not under the avatar */
+.community .chat-message:not(.own-message) .msg-actions {
+    padding-left: 40px;
+}
+
+.community .is-actions-open .message-bubble,
+.community .is-actions-open .pm-message-bubble {
+    box-shadow: 0 0 0 2px var(--lx-dim);
+}
+
+.community .msg-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 36px;
+    padding: 0;
+    background: var(--lx-raised);
+    border: 1px solid var(--lx-line);
+    border-radius: 10px;
+    color: var(--lx-muted);
+    cursor: pointer;
+}
+
+.community .msg-action:hover,
+.community .msg-action:focus-visible {
+    background: var(--lx-line);
+    color: var(--lx-ink);
+}
+
+/* With a mouse: a small bar beside the bubble, on the side facing the middle */
+@media (hover: hover) {
+    .community .msg-actions {
+        position: absolute;
+        top: 50%;
+        left: calc(100% + 6px);
+        z-index: 2;
+        gap: 2px;
+        padding: 2px;
+        background: var(--lx-raised);
+        border: 1px solid var(--lx-line);
+        border-radius: 10px;
+        transform: translateY(-50%);
+    }
+
+    .community .chat-message:not(.own-message) .msg-actions {
+        padding-left: 2px;
+    }
+
+    .community .own-message .msg-actions,
+    .community .pm-message--own .msg-actions {
+        right: calc(100% + 6px);
+        left: auto;
+    }
+
+    .community .msg-action {
+        width: 32px;
+        height: 32px;
+        background: none;
+        border: 0;
+        border-radius: 8px;
+    }
+
+    .community .chat-message:hover .msg-actions,
+    .community .pm-message:hover .msg-actions,
+    .community .msg-actions:focus-within {
+        display: flex;
+    }
+
+    /* Bridges the gap, so the pointer can reach the bar without losing hover */
+    .community .msg-actions::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 100%;
+        bottom: 0;
+        width: 8px;
+    }
+
+    .community .own-message .msg-actions::before,
+    .community .pm-message--own .msg-actions::before {
+        right: auto;
+        left: 100%;
+    }
+}
+
+.community .chat-message.is-editing .msg-actions,
+.community .pm-message.is-editing .msg-actions {
+    display: none;
+}
+
+/* ----- Markdown inside a bubble ----- */
+
+.community .message-text > *,
+.community .pm-message-text > * {
+    margin: 0;
+}
+
+.community .message-text > * + *,
+.community .pm-message-text > * + * {
+    margin-top: 6px;
+}
+
+.community .message-text strong,
+.community .pm-message-text strong {
+    font-weight: 700;
+}
+
+.community .message-text del,
+.community .pm-message-text del {
+    color: var(--lx-muted);
+}
+
+.community .md-code,
+.community .md-pre {
+    background: rgba(0, 0, 0, 0.28);
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+}
+
+.community .md-code {
+    padding: 1px 5px;
+}
+
+.community .md-pre {
+    max-width: 100%;
+    padding: 8px 10px;
+    overflow-x: auto;
+    border: 1px solid var(--lx-line);
+    line-height: 1.4;
+    white-space: pre;
+}
+
+.community .md-quote {
+    padding-left: 10px;
+    border-left: 3px solid var(--lx-dim);
+    color: var(--lx-muted);
+}
+
+.community .md-list {
+    padding-left: 20px;
+}
+
+.community .md-list li + li {
+    margin-top: 2px;
+}
+
+.community .md-heading {
+    font-family: var(--lx-head);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.community .md-h1 {
+    font-size: 18px;
+}
+
+.community .md-h2 {
+    font-size: 16px;
+}
+
+/* One to three emoji on their own: large, as in chat apps */
+.community .message-text.md-jumbo,
+.community .pm-message-text.md-jumbo {
+    font-size: 40px;
+    line-height: 1.15;
+}
+
+/* ----- Short feedback above the typing box ----- */
+
+.community .chat-notice {
+    position: absolute;
+    bottom: 84px;
+    left: 50%;
+    z-index: 5;
+    max-width: calc(100% - 32px);
+    padding: 8px 14px;
+    background: var(--lx-raised);
+    border: 1px solid var(--lx-line);
+    border-radius: 10px;
+    color: var(--lx-ink);
+    font: 500 13px var(--lx-body);
+    text-align: center;
+    transform: translateX(-50%);
+}
+
+.community .chat-notice[data-tone="error"] {
+    border-color: #FF8095;
+    color: #FF8095;
+}
+
+.community .chat-notice[hidden] {
+    display: none;
+}
+
+/* Typing bar */
+.community .chat-input-area,
+.community .pm-chat-input-area {
+    position: relative;
+    padding: 12px 16px;
+    background: var(--lx-surface);
+    border-top: 1px solid var(--lx-line);
+    border-radius: 0;
+}
+
+/* Buttons stay level with the last line while the box grows */
+.community .chat-input-row {
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.community .chat-input-actions {
+    align-self: flex-end;
+    padding-bottom: 4px;
+}
+
+.community .chat-action-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--lx-muted);
+    font-size: 18px;
+}
+
+.community .chat-action-btn:hover {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+}
+
+.community .chat-action-btn .gif-label {
+    padding: 1px 4px;
+    background: none;
+    border: 1.5px solid currentColor;
+    border-radius: 4px;
+    color: inherit;
+    font: 700 10px var(--lx-body);
+    letter-spacing: 0.04em;
+}
+
+.community #chatInput,
+.community #pmChatInput {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    max-height: 132px;
+    padding: 11px 16px;
+    background: var(--lx-raised);
+    border: 1px solid var(--lx-line);
+    border-radius: 22px;
+    box-shadow: none;
+    color: var(--lx-ink);
+    font: 400 15px/20px var(--lx-body);
+    overflow-y: hidden;
+    resize: none;
+}
+
+.community #chatInput::placeholder,
+.community #pmChatInput::placeholder {
+    color: var(--lx-dim);
+}
+
+/* Characters left, shown only near the 500 limit */
+.community .chat-char-counter {
+    position: absolute;
+    top: -18px;
+    right: 14px;
+    color: var(--lx-dim);
+    font: 500 11px var(--lx-body);
+    font-variant-numeric: tabular-nums;
+}
+
+.community .chat-char-counter[hidden] {
+    display: none;
+}
+
+.community #chatInput:focus,
+.community #pmChatInput:focus {
+    border-color: var(--lx-amber);
+    box-shadow: none;
+    outline: none;
+}
+
+.community .chat-send-btn,
+.community #sendBtn,
+.community #pmSendBtn {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    background: var(--lx-amber);
+    border: 0;
+    box-shadow: none;
+    color: var(--lx-amber-ink);
+}
+
+.community .chat-send-btn:hover,
+.community #sendBtn:hover,
+.community #pmSendBtn:hover {
+    background: var(--primary-light);
+    transform: none;
+}
+
+.community .scroll-bottom-fab {
+    background: var(--lx-raised);
+    border: 1px solid var(--lx-line);
+    box-shadow: none;
+    color: var(--lx-ink);
+}
+
+.community .new-messages-badge {
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+/* ----- Private messages ----- */
+
+.community .pm-container {
+    gap: 16px;
+    padding: 16px var(--spacing-md);
+}
+
+.community .pm-section-title {
+    margin: 0 0 8px;
+    padding: 0 4px;
+    color: var(--lx-dim);
+    font: 600 12px var(--lx-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.community .pm-connections-list,
+.community .pm-pending-section {
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+.community .pm-connection-item,
+.community .pm-pending-item {
+    gap: 12px;
+    min-height: 64px;
+    padding: 12px 16px;
+    background: var(--lx-surface);
+    border: 0;
+    border-radius: 0;
+}
+
+.community .pm-section-title + .pm-connection-item,
+.community .pm-section-title + .pm-pending-item {
+    border-radius: 16px 16px 0 0;
+}
+
+.community .pm-connection-item:last-child,
+.community .pm-pending-item:last-child {
+    border-radius: 0 0 16px 16px;
+}
+
+.community .pm-section-title + .pm-connection-item:last-child,
+.community .pm-section-title + .pm-pending-item:last-child {
+    border-radius: 16px;
+}
+
+.community .pm-connection-item + .pm-connection-item,
+.community .pm-pending-item + .pm-pending-item {
+    border-top: 1px solid var(--lx-line);
+}
+
+.community .pm-connection-item:hover {
+    background: var(--lx-raised);
+}
+
+.community .pm-connection-avatar,
+.community .pm-pending-avatar {
+    width: 40px;
+    height: 40px;
+    border: 0;
+}
+
+.community .pm-avatar-fallback {
+    display: inline-block;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.community .pm-connection-item:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: -2px;
+}
+
+.community .pm-connection-name,
+.community .pm-pending-name {
+    color: var(--lx-ink);
+    font: 600 15px var(--lx-body);
+}
+
+.community .pm-pending-label {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+/* Conversation row: name and time, then the last message and the unread count */
+.community .pm-connection-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.community .pm-connection-top,
+.community .pm-connection-bottom {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.community .pm-connection-time {
+    flex-shrink: 0;
+    color: var(--lx-dim);
+    font: 500 12px var(--lx-body);
+    font-variant-numeric: tabular-nums;
+}
+
+.community .pm-connection-preview {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--lx-muted);
+    font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.community .pm-connection-item.is-unread .pm-connection-time {
+    color: var(--lx-amber);
+}
+
+.community .pm-connection-item.is-unread .pm-connection-preview {
+    color: var(--lx-ink);
+}
+
+.community .pm-unread-badge {
+    flex-shrink: 0;
+    min-width: 20px;
+    height: 20px;
+    margin-left: 0;
+    background: #D92D48;
+    box-shadow: none;
+    color: #fff;
+    font: 700 11px var(--lx-body);
+}
+
+.community .pm-btn {
+    height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    font: 600 13px var(--lx-body);
+}
+
+.community .pm-btn--accept {
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.community .pm-btn--reject {
+    background: var(--lx-raised);
+    color: var(--lx-muted);
+}
+
+.community .pm-empty-state {
+    padding: 40px 20px;
+    background: var(--lx-surface);
+    border-radius: 16px;
+    color: var(--lx-muted);
+}
+
+.community .pm-chat-messages .pm-empty-state {
+    margin: auto;
+    background: none;
+}
+
+.community .pm-empty-state p {
+    max-width: 320px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.community .pm-back-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--lx-muted);
+    font-size: 18px;
+}
+
+.community .pm-back-btn:hover {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+}
+
+.community .pm-chat-header-avatar {
+    width: 36px;
+    height: 36px;
+}
+
+.community .pm-chat-header-name {
+    color: var(--lx-ink);
+    font: 700 16px var(--lx-head);
+}
+
+.community .pm-disconnect-btn {
+    width: auto;
+    height: 32px;
+    margin-left: auto;
+    padding: 0 12px;
+    background: none;
+    border: 1px solid var(--lx-line);
+    border-radius: 10px;
+    color: var(--lx-muted);
+    font: 500 13px var(--lx-body);
+}
+
+.community .pm-disconnect-btn:hover {
+    background: none;
+    border-color: #FF8095;
+    color: #FF8095;
+}
+
+/* ----- Stats ----- */
+
+.community .cs-dashboard {
+    gap: 16px;
+    padding: 16px var(--spacing-md) 24px;
+}
+
+/* Section jump bar: sticky, opaque */
+.community .cs-anchor-nav {
+    gap: 4px;
+    padding: 4px;
+    background: var(--lx-surface);
+    border: 0;
+    border-radius: 14px;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    scrollbar-width: none;
+}
+
+.community .cs-anchor-link {
+    flex: 1 0 auto;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    color: var(--lx-muted);
+    font: 500 13px var(--lx-body);
+}
+
+.community .cs-anchor-link:hover {
+    background: none;
+    color: var(--lx-ink);
+}
+
+.community .cs-anchor-link.active {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+    font-weight: 600;
+}
+
+.community .cs-section-card {
+    padding: 20px;
+    background: var(--lx-surface);
+    border: 0;
+    border-radius: 18px;
+    box-shadow: none;
+}
+
+.community .cs-section-card::before,
+.community .cs-section-card::after,
+.community .cs-champion-card::after {
+    display: none;
+}
+
+.community .cs-section-title {
+    gap: 8px;
+    align-items: baseline;
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+    color: var(--lx-ink);
+    font: 700 18px var(--lx-head);
+}
+
+.community .cs-section-title small {
+    color: var(--lx-muted);
+    font: 400 13px var(--lx-body);
+}
+
+.community .cs-section-head {
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.community .cs-section-meta {
+    color: var(--lx-dim);
+    font-size: 13px;
+}
+
+/* Period filters: the same small segmented control everywhere */
+.community .cs-seg-filter,
+.community .cs-tabs {
+    display: inline-flex;
+    gap: 2px;
+    width: auto;
+    padding: 3px;
+    background: var(--lx-ground);
+    border: 0;
+    border-radius: 12px;
+}
+
+.community .cs-tabs {
+    margin-bottom: 16px;
+}
+
+.community .cs-seg-btn,
+.community .cs-tab {
+    height: 32px;
+    padding: 0 12px;
+    background: none;
+    border: 0;
+    border-radius: 9px;
+    box-shadow: none;
+    color: var(--lx-muted);
+    font: 500 13px var(--lx-body);
+}
+
+.community .cs-seg-btn:hover,
+.community .cs-tab:hover {
+    background: none;
+    color: var(--lx-ink);
+}
+
+.community .cs-seg-btn.active,
+.community .cs-tab.active {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+    font-weight: 600;
+}
+
+/* Overview tiles */
+.community .cs-kpi-groups {
+    gap: 16px;
+}
+
+.community .cs-kpi-group-label,
+.community .cs-breakdown-title {
+    color: var(--lx-dim);
+    font: 600 12px var(--lx-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.community .cs-kpi-grid {
+    gap: 8px;
+}
+
+.community .cs-kpi-card,
+.community .cs-hist-card,
+.community .cs-summary-card {
+    align-items: flex-start;
+    gap: 4px;
+    padding: 14px 16px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 14px;
+    text-align: left;
+}
+
+.community .cs-kpi-card:hover {
+    border: 0;
+    box-shadow: none;
+    transform: none;
+}
+
+.community .cs-kpi-value,
+.community .cs-hist-val,
+.community .cs-sum-val {
+    color: var(--lx-ink);
+    font: 700 24px var(--lx-head);
+    font-variant-numeric: tabular-nums;
+}
+
+.community .cs-sum-val {
+    font-size: 20px;
+}
+
+.community .cs-kpi-card--xp .cs-kpi-value {
+    color: var(--lx-mint);
+}
+
+.community .cs-kpi-card--coins .cs-kpi-value {
+    color: var(--lx-amber);
+}
+
+.community .cs-kpi-label,
+.community .cs-hist-lbl,
+.community .cs-sum-lbl {
+    color: var(--lx-muted);
+    font: 500 13px var(--lx-body);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Game activity bars: day labels under the bars, bars no wider than 36px */
+.community .cs-bar-yaxis,
+.community .cs-bar-chart {
+    height: 220px;
+    padding-top: 18px;
+    padding-bottom: 32px;
+}
+
+.community .cs-bar-yaxis {
+    color: var(--lx-dim);
+    font-size: 11px;
+}
+
+.community .cs-bar-grid {
+    inset: 18px 0 32px 0;
+}
+
+.community .cs-bar-grid span {
+    background: var(--lx-line);
+    opacity: 1;
+}
+
+.community .cs-bar-stack {
+    width: 70%;
+    max-width: 36px;
+    border-radius: 6px 6px 0 0;
+}
+
+.community .cs-bar-col:hover .cs-bar-stack {
+    filter: none;
+}
+
+.community .cs-bar-label {
+    bottom: -30px;
+}
+
+.community .cs-bar-dow {
+    color: var(--lx-muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.community .cs-bar-day {
+    color: var(--lx-dim);
+    font-size: 11px;
+}
+
+.community .cs-bar-value {
+    color: var(--lx-muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.community .cs-chart-legend {
+    gap: 6px;
+    margin-top: 16px;
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+.community .cs-legend-btn {
+    height: 30px;
+    padding: 0 12px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 999px;
+    color: var(--lx-ink);
+    font: 500 13px var(--lx-body);
+}
+
+.community .cs-legend-btn.cs-legend-hidden {
+    color: var(--lx-dim);
+    text-decoration: line-through;
+}
+
+.community .cs-legend-dot {
+    width: 8px;
+    height: 8px;
+}
+
+/* Tables */
+.community .cs-table-wrapper {
+    margin-top: 16px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+}
+
+.community .cs-table {
+    font-size: 14px;
+}
+
+.community .cs-table thead {
+    background: var(--lx-surface);
+}
+
+.community .cs-table th {
+    padding: 10px 12px;
+    background: var(--lx-surface);
+    border-bottom: 1px solid var(--lx-line);
+    color: var(--lx-dim);
+    font: 600 12px var(--lx-body);
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.community .cs-table td {
+    padding: 12px;
+    border-bottom: 1px solid var(--lx-line);
+    color: var(--lx-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.community .cs-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.community .cs-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.community .cs-table th:not(:first-child),
+.community .cs-table td:not(:first-child) {
+    text-align: right;
+}
+
+.community .cs-users-table th:nth-child(2),
+.community .cs-users-table td:nth-child(2) {
+    text-align: left;
+}
+
+.community .cs-td-game {
+    font-weight: 600;
+}
+
+.community .cs-table small {
+    color: var(--lx-dim);
+    font-size: 12px;
+}
+
+/* Rank chips, as in the leaderboards */
+.community .cs-th-rank,
+.community .cs-td-rank {
+    width: 44px;
+}
+
+.community .cs-rank-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: var(--lx-raised);
+    border-radius: 50%;
+    color: var(--lx-muted);
+    font: 400 12px var(--lx-pixel);
+}
+
+.community .cs-rank-chip--gold {
+    background: #FFB547;
+    color: #1A1206;
+}
+
+.community .cs-rank-chip--silver {
+    background: #C9CCF5;
+    color: #1A1206;
+}
+
+.community .cs-rank-chip--bronze {
+    background: #D98A5B;
+    color: #1A1206;
+}
+
+.community .cs-user-cell {
+    gap: 12px;
+}
+
+.community .cs-user-avatar {
+    width: 32px;
+    height: 32px;
+    border: 0;
+}
+
+/* No picture: a plain grey disc with a person, not a gamepad emoji */
+.community .cs-user-avatar--fallback,
+.community .cs-champion-avatar-ring .cs-user-avatar--fallback {
+    position: relative;
+    background: var(--lx-raised);
+    border: 0;
+    color: transparent;
+    font-size: 0;
+}
+
+.community .cs-user-avatar--fallback::before {
+    content: '';
+    position: absolute;
+    inset: 22%;
+    background: var(--lx-dim);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.community .cs-user-name {
+    color: var(--lx-ink);
+    font-weight: 600;
+}
+
+.community .cs-user-title {
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+/* Phone-only details of Top players: activity under the name, coins under the XP */
+.community .cs-user-activity,
+.community .cs-td-sub {
+    display: none;
+}
+
+/* World */
+.community .cs-map-empty,
+.community .cs-map-loading {
+    min-height: 200px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 14px;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.community .cs-map-empty small {
+    color: var(--lx-dim);
+    font-size: 12px;
+}
+
+.community .cs-map-privacy {
+    margin-top: 12px;
+    color: var(--lx-dim);
+    font-size: 12px;
+}
+
+.community .cs-map-land {
+    fill: var(--lx-raised);
+    stroke: var(--lx-line);
+}
+
+.community .cs-map-dot {
+    fill: var(--lx-amber);
+}
+
+.community .cs-map-dot-halo {
+    fill: rgba(255, 181, 71, 0.15);
+}
+
+.community .cs-map-dot-pulse {
+    display: none;
+}
+
+.community .cs-map-marker {
+    opacity: 1;
+    transform: none;
+}
+
+.community .cs-map-stat {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.community .cs-map-stat b {
+    color: var(--lx-ink);
+}
+
+/* Economy */
+.community .cs-economy-charts {
+    gap: 8px;
+}
+
+.community .cs-economy-chart-box {
+    padding: 16px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 14px;
+}
+
+.community .cs-chart-title {
+    margin: 0 0 12px;
+    color: var(--lx-muted);
+    font: 600 13px var(--lx-body);
+}
+
+.community .cs-line-label {
+    color: var(--lx-dim);
+    font-size: 11px;
+}
+
+/* The first and last dates sit inside the box instead of half outside */
+.community .cs-line-label:first-child {
+    transform: none;
+}
+
+.community .cs-line-label:last-child {
+    transform: translateX(-100%);
+}
+
+.community .cs-historical-totals,
+.community .cs-summary-row {
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.community .cs-pie-legend-label {
+    color: var(--lx-ink);
+}
+
+.community .cs-pie-legend-val {
+    color: var(--lx-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.community .cs-pie-hole {
+    background: var(--lx-surface);
+}
+
+/* Hall of fame */
+.community .cs-achiever-grid {
+    gap: 8px;
+}
+
+.community .cs-champion-card,
+.community .cs-champion-card--xp,
+.community .cs-champion-card--coins {
+    gap: 16px;
+    padding: 20px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 16px;
+    box-shadow: none;
+}
+
+.community .cs-champion-card:hover {
+    box-shadow: none;
+    transform: none;
+}
+
+.community .cs-champion-badge {
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--lx-dim);
+    font: 600 12px var(--lx-body);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.community .cs-champion-avatar-ring {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    padding: 0;
+    background: none;
+}
+
+.community .cs-champion-avatar-ring .cs-user-avatar {
+    width: 48px !important;
+    height: 48px !important;
+}
+
+.community .cs-champion-name {
+    color: var(--lx-ink);
+    font: 700 16px var(--lx-head);
+}
+
+.community .cs-champion-level {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.community .cs-champion-metric {
+    font: 700 24px var(--lx-head);
+    font-variant-numeric: tabular-nums;
+}
+
+.community .cs-champion-pills {
+    gap: 6px;
+}
+
+.community .cs-champ-pill {
+    padding: 4px 10px;
+    background: var(--lx-ground);
+    border: 0;
+    border-radius: 999px;
+    color: var(--lx-muted);
+    font: 500 12px var(--lx-body);
+}
+
+.community .cs-breakdown-label {
+    color: var(--lx-ink);
+    font-size: 13px;
+}
+
+.community .cs-breakdown-bar-track {
+    background: var(--lx-ground);
+}
+
+.community .cs-breakdown-value {
+    color: var(--lx-ink);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.community .cs-breakdown-detail {
+    color: var(--lx-dim);
+    font-size: 12px;
+}
+
+.community .cs-empty,
+.community .cs-error {
+    padding: 32px 16px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 14px;
+    color: var(--lx-muted);
+    font-size: 14px;
+    text-align: center;
+}
+
+.community .cs-load-more-btn {
+    height: 40px;
+    background: var(--lx-raised);
+    border: 0;
+    border-radius: 12px;
+    color: var(--lx-ink);
+    font: 600 14px var(--lx-body);
+}
+
+/* The chart tooltip lives on <body> */
+body .cs-tooltip {
+    background: var(--lx-raised);
+    border: 1px solid var(--lx-line);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    color: var(--lx-ink);
+    font-family: var(--lx-body);
+}
+
+@media (max-width: 768px) {
+    /* The navbar is shorter now: give the chat the room */
+    .community {
+        padding-top: 52px;
+    }
+
+    .community .community-nav-tabs {
+        margin: 8px 8px 0;
+    }
+
+    .community .community-nav-tab {
+        font-size: 13px;
+    }
+
+    .community .chat-wrapper {
+        margin: 8px;
+    }
+
+    .community .chat-message,
+    .community .pm-message {
+        max-width: 86%;
+    }
+
+    .community .pm-container,
+    .community .cs-dashboard {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    .community .cs-section-card {
+        padding: 16px;
+    }
+
+    .community .cs-anchor-link {
+        padding: 0 10px;
+    }
+
+    .community .cs-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .community .cs-historical-totals,
+    .community .cs-summary-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .community .cs-kpi-card {
+        padding: 12px;
+    }
+
+    /* Top players: coins, sessions and streak move into the player and XP cells */
+    .community .cs-users-table th:nth-child(n+4),
+    .community .cs-users-table td:nth-child(n+4) {
+        display: none;
+    }
+
+    .community .cs-users-table td.cs-td-user {
+        width: 100%;
+        white-space: normal;
+    }
+
+    .community .cs-user-activity {
+        display: block;
+        color: var(--lx-dim);
+        font-size: 12px;
+    }
+
+    .community .cs-td-sub {
+        display: block;
+        margin-top: 2px;
+        color: var(--lx-muted);
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    /* Games table: name, sessions, XP and play time fit; players and score wait for a wider screen */
+    .community .cs-table:not(.cs-users-table) th:nth-child(3),
+    .community .cs-table:not(.cs-users-table) td:nth-child(3),
+    .community .cs-table:not(.cs-users-table) th:nth-child(5),
+    .community .cs-table:not(.cs-users-table) td:nth-child(5) {
+        display: none;
+    }
+
+    .community .cs-td-game {
+        white-space: normal;
+    }
+
+    .community .cs-economy-charts,
+    .community .cs-achiever-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .community .cs-kpi-value,
+    .community .cs-hist-val {
+        font-size: 18px;
+    }
+
+    .community .cs-kpi-label {
+        font-size: 12px;
+    }
+
+    .community .cs-table th,
+    .community .cs-table td {
+        padding: 10px 8px;
+        font-size: 13px;
+    }
+
+    /* Top players has five things to show in three columns: tighter sides */
+    .community .cs-users-table th,
+    .community .cs-users-table td {
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    /* The floating buttons rise above the message box */
+    body:has(.community) {
+        --lx-fab-bottom: calc(var(--lx-tabbar-h) + 84px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* ---------- Wallet (#/wallet) ---------- */
+
+.wl-page {
+    max-width: 1080px;
+    padding-top: 8px;
+    color: var(--lx-ink);
+    /* Earned and spent in the chart (checked for colour blindness on the card colour) */
+    --wl-in: #2BB58A;
+    --wl-out: #E76624;
+}
+
+.wl-page--loading {
+    min-height: 60vh;
+}
+
+.wl-top {
+    margin-bottom: 18px;
+}
+
+.wl-heading {
+    margin: 0 0 4px;
+    font: 700 32px var(--lx-head);
+    letter-spacing: -0.5px;
+}
+
+.wl-subtitle {
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+}
+
+/* Balance */
+.wl-balance {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 32px;
+    margin-bottom: 28px;
+    padding: 22px 24px;
+    border: 1px solid var(--lx-line);
+    border-radius: 18px;
+    background: var(--lx-surface);
+}
+
+.wl-label {
+    flex-basis: 100%;
+    margin-bottom: -12px;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.wl-amount {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font: 700 44px/1.1 var(--lx-head);
+    letter-spacing: -0.5px;
+}
+
+.wl-coin {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    fill: var(--lx-amber);
+}
+
+.wl-coin-ring {
+    fill: none;
+    stroke: var(--lx-amber-ink);
+    stroke-width: 1.6;
+    opacity: 0.45;
+}
+
+.wl-lifetime {
+    display: flex;
+    gap: 28px;
+    margin: 0;
+}
+
+.wl-lifetime dt {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.wl-lifetime dd {
+    margin: 2px 0 0;
+    font: 700 20px var(--lx-head);
+}
+
+/* Columns: activity on the left, the numbers and the ways to earn on the right */
+.wl-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 32px;
+    align-items: start;
+}
+
+.wl-main,
+.wl-side {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    min-width: 0;
+}
+
+.wl-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.wl-title {
+    margin: 0;
+    font: 700 20px var(--lx-head);
+}
+
+.wl-card {
+    overflow: hidden;
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+    background: var(--lx-surface);
+}
+
+.wl-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wl-empty {
+    margin: 0;
+    padding: 16px 0;
+    color: var(--lx-muted);
+}
+
+/* Activity */
+.wl-day + .wl-day {
+    margin-top: 18px;
+}
+
+.wl-day-label {
+    margin: 0 0 8px;
+    color: var(--lx-muted);
+    font: 600 13px var(--lx-body);
+}
+
+.wl-row,
+.wl-way {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    color: var(--lx-ink);
+    text-decoration: none;
+}
+
+.wl-list > li + li {
+    border-top: 1px solid var(--lx-line);
+}
+
+.wl-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    color: var(--lx-chip-ink);
+    object-fit: cover;
+}
+
+.wl-icon--quest,
+.wl-icon--leaderboard {
+    background: rgba(255, 181, 71, 0.14);
+    color: var(--lx-amber);
+}
+
+.wl-icon--level,
+.wl-icon--login {
+    background: rgba(91, 227, 166, 0.12);
+    color: var(--lx-mint);
+}
+
+.wl-icon--steem {
+    border-radius: 50%;
+    background: none;
+}
+
+.wl-who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.wl-row-title {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wl-row-sub {
+    overflow: hidden;
+    color: var(--lx-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wl-amt {
+    flex: none;
+    font: 700 16px var(--lx-head);
+    font-variant-numeric: tabular-nums;
+}
+
+.wl-amt.is-in {
+    color: var(--lx-mint);
+}
+
+/* A sitting at a coin game opens to its rounds */
+.wl-sitting > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.wl-sitting > summary::-webkit-details-marker {
+    display: none;
+}
+
+.wl-sitting > summary:hover {
+    background: var(--lx-raised);
+}
+
+.wl-sitting > summary::after {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    border-right: 2px solid var(--lx-dim);
+    border-bottom: 2px solid var(--lx-dim);
+    transform: rotate(45deg) translateY(-3px);
+}
+
+.wl-sitting[open] > summary::after {
+    transform: rotate(225deg) translate(-2px, -2px);
+}
+
+.wl-rounds {
+    margin: 0;
+    padding: 4px 14px 10px 66px;
+    border-top: 1px solid var(--lx-line);
+    background: rgba(11, 13, 23, 0.35);
+    list-style: none;
+}
+
+.wl-round {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 18px 6px 0;
+    font-size: 14px;
+}
+
+.wl-round-type {
+    flex: 1;
+    min-width: 0;
+}
+
+.wl-round-time {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.wl-round .wl-amt {
+    min-width: 56px;
+    font-size: 14px;
+    text-align: right;
+}
+
+.wl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--lx-line);
+    border-radius: 12px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    font: 600 14px var(--lx-body);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.wl-btn:hover {
+    background: var(--lx-raised);
+}
+
+.wl-btn:disabled {
+    color: var(--lx-muted);
+    cursor: default;
+}
+
+.wl-btn--primary {
+    border-color: var(--lx-amber);
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.wl-btn--primary:hover {
+    background: #FFC46B;
+}
+
+.wl-more {
+    width: 100%;
+    margin-top: 14px;
+}
+
+/* Last 2 weeks */
+.wl-legend {
+    display: flex;
+    gap: 12px;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.wl-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wl-key::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--wl-in);
+}
+
+.wl-key--out::before {
+    background: var(--wl-out);
+}
+
+.wl-flow {
+    padding: 16px;
+}
+
+.wl-totals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 16px;
+}
+
+.wl-totals dt {
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+.wl-totals dd {
+    margin: 2px 0 0;
+    font: 700 18px var(--lx-head);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Earned rises from the baseline, spent hangs under it, on one scale */
+.wl-chart {
+    --wl-chart-h: 104px;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 2px;
+    height: var(--wl-chart-h);
+}
+
+.wl-col {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 4px;
+    outline: none;
+}
+
+.wl-col:hover,
+.wl-col:focus-visible {
+    background: var(--lx-raised);
+}
+
+.wl-col-up,
+.wl-col-down {
+    display: flex;
+    justify-content: center;
+}
+
+.wl-col-up {
+    align-items: flex-end;
+    height: calc(var(--wl-chart-h) * var(--wl-up));
+    border-bottom: 1px solid var(--lx-line);
+}
+
+.wl-col-down {
+    flex: 1;
+    align-items: flex-start;
+}
+
+.wl-bar {
+    width: 70%;
+    max-width: 14px;
+}
+
+.wl-bar--in {
+    border-radius: 4px 4px 0 0;
+    background: var(--wl-in);
+}
+
+.wl-bar--out {
+    border-radius: 0 0 4px 4px;
+    background: var(--wl-out);
+}
+
+.wl-col::after {
+    content: attr(data-tip);
+    position: absolute;
+    z-index: 2;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    display: none;
+    width: max-content;
+    max-width: 220px;
+    padding: 6px 10px;
+    border: 1px solid var(--lx-line);
+    border-radius: 8px;
+    background: var(--lx-ground);
+    color: var(--lx-ink);
+    font-size: 12px;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.wl-col--start::after {
+    left: 0;
+    transform: none;
+}
+
+.wl-col--end::after {
+    right: 0;
+    left: auto;
+    transform: none;
+}
+
+.wl-col:hover::after,
+.wl-col:focus-visible::after {
+    display: block;
+}
+
+.wl-axis {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    color: var(--lx-dim);
+    font-size: 12px;
+}
+
+.wl-empty--flow {
+    padding: 4px 0 0;
+    font-size: 14px;
+}
+
+.wl-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.wl-sources {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--lx-line);
+}
+
+.wl-sub-title {
+    margin: 0 0 10px;
+    color: var(--lx-muted);
+    font: 600 13px var(--lx-body);
+}
+
+.wl-source-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.wl-source {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+}
+
+.wl-source-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wl-source-track {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--lx-raised);
+}
+
+.wl-source-bar {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--wl-in);
+}
+
+.wl-source-value {
+    min-width: 44px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+/* Ways to earn */
+a.wl-way:hover {
+    background: var(--lx-raised);
+}
+
+.wl-way-text {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.wl-go {
+    flex: none;
+    color: var(--lx-dim);
+}
+
+/* Signed out, or the wallet could not be loaded */
+.wl-page--message {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 96px 16px;
+    text-align: center;
+}
+
+.wl-message-title {
+    margin: 0 0 8px;
+    font: 700 28px var(--lx-head);
+}
+
+.wl-message-text {
+    margin: 0 0 22px;
+    color: var(--lx-muted);
+}
+
+.wl-btn:focus-visible,
+.wl-way:focus-visible,
+.wl-sitting > summary:focus-visible,
+.wl-col:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+@media (max-width: 1100px) {
+    .wl-body {
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 24px;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Below the fixed navbar, above the tab bar */
+    .wl-page {
+        padding: 60px 0 calc(var(--lx-tabbar-h) + 28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .wl-heading {
+        font-size: 28px;
+    }
+
+    .wl-balance {
+        gap: 14px 24px;
+        margin-bottom: 26px;
+        padding: 18px;
+    }
+
+    .wl-amount {
+        font-size: 36px;
+    }
+
+    .wl-coin {
+        width: 28px;
+        height: 28px;
+    }
+
+    .wl-lifetime dd {
+        font-size: 17px;
+    }
+
+    /* One column: the numbers, the ways to earn, then the activity */
+    .wl-body {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 26px;
+    }
+
+    .wl-main,
+    .wl-side {
+        display: contents;
+    }
+
+    .wl-section--flow { order: 1; }
+    .wl-section--ways { order: 2; }
+    .wl-section--activity { order: 3; }
+
+    .wl-title {
+        font-size: 18px;
+    }
+
+    .wl-row,
+    .wl-way {
+        padding: 10px 12px;
+    }
+
+    .wl-rounds {
+        padding-left: 64px;
+    }
+
+    .wl-source {
+        grid-template-columns: 104px minmax(0, 1fr) auto;
+    }
+
+    .wl-page--message {
+        padding-top: 120px;
+    }
+}
+
+/* ---------- Profile (#/profile, #/user/:id) ---------- */
+
+.pf-page {
+    max-width: 1080px;
+    padding-top: 24px;
+    color: var(--lx-ink);
+}
+
+.pf-page--loading {
+    min-height: 60vh;
+}
+
+.pf-hero {
+    margin-bottom: 28px;
+}
+
+.pf-cover {
+    position: relative;
+    height: 180px;
+    border-radius: 18px;
+    background: linear-gradient(120deg, #2A2F4A 0%, #1A1D33 55%, #2B2140 100%) center / cover no-repeat;
+}
+
+/* A Steem cover photo, darkened where the avatar and name sit */
+.pf-cover.has-image::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(11, 13, 23, 0) 45%, rgba(11, 13, 23, 0.6) 100%);
+}
+
+.pf-round {
+    position: absolute;
+    z-index: 1;
+    top: 14px;
+    left: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    background: rgba(11, 13, 23, 0.72);
+    color: var(--lx-ink);
+    cursor: pointer;
+}
+
+.pf-round:hover {
+    background: rgba(11, 13, 23, 0.9);
+}
+
+.pf-id {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin-top: -52px;
+    padding: 0 24px;
+}
+
+/* Avatar inside a ring that fills with the progress to the next level */
+.pf-avatar {
+    position: relative;
+    flex-shrink: 0;
+    width: 116px;
+    height: 116px;
+    padding: 5px;
+    border-radius: 50%;
+    background: conic-gradient(var(--lx-mint) 0 var(--pf-ring, 0%), var(--lx-line) var(--pf-ring, 0%) 100%);
+    box-shadow: 0 0 0 4px var(--lx-ground);
+}
+
+.pf-avatar-inner {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border: 3px solid var(--lx-ground);
+    border-radius: 50%;
+    background: var(--lx-raised);
+    color: var(--lx-muted);
+    font: 700 42px var(--lx-head);
+}
+
+.pf-avatar-inner::before {
+    content: attr(data-initial);
+}
+
+.pf-avatar-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pf-avatar-level {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 3px 8px;
+    border: 2px solid var(--lx-ground);
+    border-radius: 8px;
+    background: var(--lx-mint);
+    color: var(--lx-ground);
+    font: 11px var(--lx-pixel);
+    white-space: nowrap;
+}
+
+.pf-names {
+    min-width: 0;
+    /* Starts under the cover: the avatar rises 52px into it */
+    padding-top: 60px;
+}
+
+.pf-name {
+    margin: 0;
+    font: 700 34px/1.15 var(--lx-head);
+    letter-spacing: -0.4px;
+    overflow-wrap: anywhere;
+}
+
+.pf-meta {
+    margin: 4px 0 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.pf-bio {
+    max-width: 640px;
+    margin: 16px 24px 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+.pf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+    margin: 16px 24px 0;
+}
+
+.pf-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--lx-line);
+    border-radius: 12px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    font: 600 14px var(--lx-body);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.pf-btn:hover {
+    background: var(--lx-raised);
+}
+
+.pf-btn--primary {
+    border-color: var(--lx-amber);
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.pf-btn--primary:hover {
+    background: #FFC46B;
+}
+
+.pf-btn--connected {
+    border-color: rgba(91, 227, 166, 0.5);
+    color: var(--lx-mint);
+}
+
+.pf-btn--pending,
+.pf-btn:disabled {
+    cursor: default;
+}
+
+.pf-btn--pending {
+    color: var(--lx-muted);
+}
+
+.pf-btn--primary:disabled {
+    border-color: var(--lx-line);
+    background: var(--lx-raised);
+    color: var(--lx-muted);
+}
+
+.pf-btn[hidden],
+.pf-link[hidden] {
+    display: none;
+}
+
+.pf-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--lx-chip-ink);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.pf-link:hover {
+    color: var(--lx-ink);
+    text-decoration: underline;
+}
+
+.pf-level {
+    max-width: 640px;
+    margin: 18px 24px 0;
+}
+
+.pf-level-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.pf-level-xp {
+    color: var(--lx-ink);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pf-level-bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--lx-raised);
+}
+
+.pf-level-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--lx-mint);
+}
+
+/* Body: lists on the left, numbers and account on the right */
+.pf-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 32px;
+    align-items: start;
+}
+
+.pf-main,
+.pf-side {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    min-width: 0;
+}
+
+.pf-section {
+    min-width: 0;
+}
+
+.pf-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.pf-title {
+    margin: 0;
+    font: 700 20px var(--lx-head);
+}
+
+.pf-head-meta {
+    color: var(--lx-muted);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.pf-card {
+    overflow: hidden;
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+    background: var(--lx-surface);
+}
+
+.pf-empty {
+    margin: 0;
+    padding: 16px 0;
+    color: var(--lx-muted);
+}
+
+/* Number tiles */
+.pf-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.pf-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    font: inherit;
+    text-align: left;
+}
+
+.pf-tile--link {
+    cursor: pointer;
+}
+
+.pf-tile--link:hover {
+    border-color: #30355A;
+    background: var(--lx-raised);
+}
+
+.pf-tile-value {
+    overflow: hidden;
+    font: 700 22px var(--lx-head);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pf-tile-label {
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+.pf-tile-go {
+    position: absolute;
+    top: 12px;
+    right: 10px;
+    color: var(--lx-dim);
+}
+
+.pf-tile[data-tile="coins"] .pf-tile-value {
+    color: var(--lx-amber);
+}
+
+.pf-tile[data-tile="multiplier"] .pf-tile-value {
+    color: var(--lx-mint);
+}
+
+/* This week */
+.pf-week-row,
+.pf-game-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--lx-line);
+    color: var(--lx-ink);
+    text-decoration: none;
+}
+
+.pf-week-row:first-child,
+.pf-game-row:first-child {
+    border-top: 0;
+}
+
+.pf-week-row:hover,
+.pf-game-row:hover {
+    background: var(--lx-raised);
+}
+
+.pf-game-row[hidden] {
+    display: none;
+}
+
+.pf-week-rank {
+    flex-shrink: 0;
+    min-width: 46px;
+    padding: 5px 0;
+    border-radius: 8px;
+    background: var(--lx-chip);
+    color: var(--lx-chip-ink);
+    font: 12px var(--lx-pixel);
+    text-align: center;
+}
+
+.pf-week-row--gold .pf-week-rank {
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.pf-week-row--silver .pf-week-rank {
+    background: var(--lx-chip-ink);
+    color: var(--lx-amber-ink);
+}
+
+.pf-week-row--bronze .pf-week-rank {
+    background: #D98A5B;
+    color: var(--lx-amber-ink);
+}
+
+.pf-week-who,
+.pf-game-who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.pf-week-game,
+.pf-game-name {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pf-game-name {
+    flex: 1;
+    min-width: 0;
+}
+
+.pf-game-who .pf-game-name {
+    flex: none;
+}
+
+.pf-week-score,
+.pf-game-line {
+    overflow: hidden;
+    color: var(--lx-muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pf-week-prize {
+    display: flex;
+    flex-shrink: 0;
+    gap: 6px;
+}
+
+.pf-week-none {
+    color: var(--lx-dim);
+    font-size: 12px;
+}
+
+.pf-week-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--lx-line);
+    background: rgba(255, 181, 71, 0.06);
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+/* Best scores and recent games */
+.pf-thumb {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--lx-raised);
+    object-fit: cover;
+}
+
+.pf-game-score {
+    font: 700 16px var(--lx-head);
+    white-space: nowrap;
+}
+
+.pf-game-when {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-end;
+    gap: 2px;
+    color: var(--lx-dim);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.pf-game-xp {
+    color: var(--lx-mint);
+    font-weight: 600;
+}
+
+.pf-more {
+    margin-top: 10px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--lx-amber);
+    font: 600 14px var(--lx-body);
+    cursor: pointer;
+}
+
+.pf-more:hover {
+    color: #FFD08A;
+}
+
+/* Steem post and account */
+.pf-share {
+    padding: 16px;
+}
+
+.pf-share-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.pf-share-logo {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+}
+
+.pf-share-title {
+    margin: 0;
+    font: 700 16px var(--lx-head);
+}
+
+.pf-share-text {
+    margin: 6px 0 14px;
+    color: var(--lx-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.pf-share .pf-btn {
+    width: 100%;
+}
+
+.pf-facts {
+    margin: 0;
+    padding: 2px 14px;
+}
+
+.pf-fact {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-top: 1px solid var(--lx-line);
+    font-size: 14px;
+}
+
+.pf-fact:first-child {
+    border-top: 0;
+}
+
+.pf-fact dt {
+    color: var(--lx-muted);
+}
+
+.pf-fact dd {
+    margin: 0;
+    font-weight: 600;
+    text-align: right;
+}
+
+/* Signed out, not found */
+.pf-page--message {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 96px 16px;
+    text-align: center;
+}
+
+.pf-message-title {
+    margin: 0 0 8px;
+    font: 700 28px var(--lx-head);
+}
+
+.pf-message-text {
+    margin: 0 0 22px;
+    color: var(--lx-muted);
+}
+
+.pf-round:focus-visible,
+.pf-btn:focus-visible,
+.pf-link:focus-visible,
+.pf-tile--link:focus-visible,
+.pf-week-row:focus-visible,
+.pf-game-row:focus-visible,
+.pf-more:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+/* CUR8 multiplier window */
+.mx-intro {
+    margin: 4px 0 16px;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.mx-total {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.mx-total-value {
+    color: var(--lx-mint);
+    font: 700 40px var(--lx-head);
+}
+
+.mx-total-note {
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.mx-bar {
+    height: 8px;
+    margin: 8px 0 18px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--lx-raised);
+}
+
+.mx-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--lx-mint);
+}
+
+.mx-parts {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mx-part {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+    background: var(--lx-ground);
+}
+
+.mx-part.is-on {
+    border-color: rgba(91, 227, 166, 0.45);
+}
+
+.mx-part-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mx-part > .mx-part-name {
+    flex: 1;
+}
+
+.mx-part-name {
+    font-weight: 600;
+}
+
+.mx-part-note {
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.mx-part-value {
+    font: 700 18px var(--lx-head);
+    white-space: nowrap;
+}
+
+.mx-part.is-on .mx-part-value {
+    color: var(--lx-mint);
+}
+
+.mx-slider-row {
+    display: flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: 10px;
+}
+
+.mx-slider {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--lx-amber);
+}
+
+.mx-slider-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--lx-dim);
+    font-size: 12px;
+}
+
+.mx-btn {
+    flex-shrink: 0;
+    height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    font: 600 14px var(--lx-body);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.mx-btn:disabled {
+    background: var(--lx-raised);
+    color: var(--lx-muted);
+    cursor: default;
+}
+
+.mx-tips {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: rgba(255, 181, 71, 0.08);
+}
+
+.mx-tips-title {
+    margin: 0 0 6px;
+    color: var(--lx-amber);
+    font: 600 14px var(--lx-body);
+}
+
+.mx-tips-list {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--lx-muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.mx-status {
+    margin: 12px 0 0;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.mx-status:empty {
+    display: none;
+}
+
+.mx-btn:focus-visible,
+.mx-slider:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    /* Below the fixed navbar, above the tab bar */
+    .pf-page {
+        padding: 52px 0 calc(var(--lx-tabbar-h) + 28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* The cover runs edge to edge (#app keeps 8px at the sides) */
+    .pf-cover {
+        height: 136px;
+        margin: 0 -8px;
+        border-radius: 0;
+    }
+
+    .pf-id {
+        gap: 12px;
+        margin-top: -44px;
+        padding: 0 8px;
+    }
+
+    .pf-avatar {
+        width: 92px;
+        height: 92px;
+        padding: 4px;
+    }
+
+    .pf-avatar-inner {
+        font-size: 34px;
+    }
+
+    .pf-names {
+        padding-top: 50px;
+    }
+
+    .pf-name {
+        font-size: 24px;
+    }
+
+    .pf-meta {
+        font-size: 13px;
+    }
+
+    .pf-bio,
+    .pf-actions,
+    .pf-level {
+        margin-right: 8px;
+        margin-left: 8px;
+    }
+
+    /* One column: numbers first, account last */
+    .pf-body {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 26px;
+    }
+
+    .pf-main,
+    .pf-side {
+        display: contents;
+    }
+
+    .pf-section--tiles { order: 1; }
+    .pf-section--week { order: 2; }
+    .pf-section--best { order: 3; }
+    .pf-section--activity { order: 4; }
+    .pf-section--share { order: 5; }
+    .pf-section--account { order: 6; }
+
+    .pf-tiles {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .pf-tile {
+        padding: 10px;
+    }
+
+    .pf-tile-value {
+        font-size: 18px;
+    }
+
+    .pf-tile-go {
+        top: 9px;
+        right: 6px;
+    }
+
+    .pf-title {
+        font-size: 18px;
+    }
+
+    .pf-week-row,
+    .pf-game-row {
+        padding: 10px 12px;
+    }
+
+    .pf-page--message {
+        padding-top: 120px;
+    }
+}
+
+/* ---------- Windows (js/shell/dialog.js): the shared frame, then what each one adds ---------- */
+
+.dlg-overlay {
+    position: fixed;
+    z-index: 10000;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(5, 6, 12, 0.72);
+}
+
+.dlg {
+    width: 100%;
+    max-width: 440px;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 20px;
+    border: 1px solid var(--lx-line);
+    border-radius: 20px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    font-family: var(--lx-body);
+}
+
+.dlg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.dlg-title {
+    margin: 0;
+    font: 700 22px var(--lx-head);
+}
+
+.dlg-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+    cursor: pointer;
+}
+
+.dr-intro {
+    margin: 4px 0 16px;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+/* The week: days 1-4, then 5, 6 and a wider day 7 */
+.dr-days {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dr-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 4px;
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+    background: var(--lx-raised);
+    text-align: center;
+}
+
+.dr-day--last {
+    grid-column: span 2;
+}
+
+.dr-day-name {
+    color: var(--lx-muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.dr-day-coins {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font: 700 17px var(--lx-head);
+    font-variant-numeric: tabular-nums;
+}
+
+.lx-coin {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: var(--lx-amber);
+}
+
+.lx-coin-inner {
+    fill: none;
+    stroke: var(--lx-amber-ink);
+    stroke-width: 1.6;
+    opacity: 0.45;
+}
+
+.dr-day-state {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 16px;
+    color: var(--lx-muted);
+    font-size: 12px;
+}
+
+.dr-day.is-claimed .dr-day-state {
+    color: var(--lx-mint);
+}
+
+.dr-day.is-today {
+    border-color: var(--lx-amber);
+    background: rgba(255, 181, 71, 0.1);
+}
+
+.dr-day.is-today .dr-day-state {
+    color: var(--lx-amber);
+    font-weight: 600;
+}
+
+.dr-day.is-locked {
+    background: none;
+}
+
+.dr-day.is-locked .dr-day-coins {
+    color: var(--lx-muted);
+}
+
+.dr-streak {
+    margin: 14px 0 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.dlg-btn {
+    width: 100%;
+    height: 48px;
+    margin-top: 16px;
+    border: 1px solid var(--lx-amber);
+    border-radius: 12px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    font: 700 15px var(--lx-body);
+    cursor: pointer;
+}
+
+.dlg-btn:hover {
+    background: #FFC46B;
+}
+
+.dlg-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.dr-done {
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    font-size: 14px;
+}
+
+.dr-note {
+    margin: 12px 0 0;
+    font-size: 14px;
+}
+
+.dr-note.is-success {
+    color: var(--lx-mint);
+}
+
+.dr-note.is-error {
+    color: #FF8A8A;
+}
+
+.dlg-close:focus-visible,
+.dlg-btn:focus-visible,
+.sp-ghost:focus-visible,
+.sp-thumb-remove:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+/* The level-up window (the frame above is shared with the daily reward) */
+.lu-level {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.lu-number {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 72px;
+    height: 72px;
+    padding: 0 10px;
+    border-radius: 18px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    font: 700 34px var(--lx-head);
+    font-variant-numeric: tabular-nums;
+}
+
+.lu-level-text {
+    min-width: 0;
+}
+
+.lu-heading {
+    margin: 0;
+    font: 700 20px var(--lx-head);
+}
+
+.lu-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 0 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.lu-chip {
+    padding: 2px 8px;
+    border: 1px solid var(--lx-amber);
+    border-radius: 999px;
+    color: var(--lx-amber);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.lu-step {
+    margin: 4px 0 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.lu-desc {
+    margin: 16px 0 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.lu-coins {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    color: var(--lx-mint);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.lu-coins .lx-coin {
+    width: 18px;
+    height: 18px;
+}
+
+/* The Steem post window; its fields, notes and "done" panel (.dlg-*) serve the others too */
+.sp-dialog {
+    max-width: 500px;
+}
+
+.dlg-head-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.sp-logo {
+    flex: none;
+    border-radius: 8px;
+}
+
+.sp-intro {
+    margin: 6px 0 18px;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.dlg-label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sp-optional {
+    margin-left: 4px;
+    color: var(--lx-dim);
+    font-weight: 400;
+}
+
+.dlg-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--lx-line);
+    border-radius: 12px;
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+    font: 400 15px var(--lx-body);
+}
+
+.dlg-input::placeholder {
+    color: var(--lx-dim);
+}
+
+.dlg-input:focus {
+    border-color: var(--lx-amber);
+    outline: none;
+}
+
+.sp-message {
+    min-height: 120px;
+    resize: vertical;
+    line-height: 1.45;
+}
+
+.sp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.sp-row .dlg-label {
+    margin: 0;
+}
+
+.sp-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--lx-line);
+    border-radius: 10px;
+    background: none;
+    color: var(--lx-ink);
+    font: 600 14px var(--lx-body);
+    cursor: pointer;
+}
+
+.sp-ghost:hover {
+    background: var(--lx-raised);
+}
+
+.sp-ghost:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.sp-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sp-thumbs[hidden] {
+    display: none;
+}
+
+.sp-thumb {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border: 1px solid var(--lx-line);
+    border-radius: 10px;
+    background: var(--lx-raised);
+}
+
+.sp-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.sp-thumb.is-uploading img {
+    opacity: 0.4;
+}
+
+.sp-thumb-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 13px;
+    background: rgba(5, 6, 12, 0.8);
+    color: var(--lx-ink);
+    cursor: pointer;
+}
+
+.sp-thumb-remove svg {
+    width: 14px;
+    height: 14px;
+}
+
+.dlg-close:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.sp-status {
+    margin: 6px 0 0;
+    color: var(--lx-muted);
+    font-size: 13px;
+}
+
+.sp-status:empty {
+    display: none;
+}
+
+.sp-status.is-busy {
+    color: var(--lx-amber);
+}
+
+.sp-status.is-done {
+    color: var(--lx-mint);
+}
+
+.dlg-sign {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.dlg-sign svg {
+    flex: none;
+    color: var(--lx-amber);
+}
+
+.dlg-label[for="spKey"] {
+    margin-top: 18px;
+}
+
+.dlg-hint {
+    margin: 6px 0 0;
+    color: var(--lx-dim);
+    font-size: 13px;
+}
+
+.dlg-cost {
+    margin: 18px 0 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.dlg-note {
+    margin: 10px 0 0;
+    color: #FF8A8A;
+    font-size: 14px;
+}
+
+.dlg-btn--link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.dlg-btn--quiet {
+    border-color: var(--lx-line);
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+}
+
+.dlg-btn--quiet:hover {
+    background: var(--lx-line);
+}
+
+.dlg-done {
+    padding: 12px 0 0;
+    text-align: center;
+}
+
+.dlg-done-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 28px;
+    background: rgba(91, 227, 166, 0.14);
+    color: var(--lx-mint);
+}
+
+.dlg-done-title {
+    margin: 12px 0 0;
+    font: 700 20px var(--lx-head);
+}
+
+.dlg-done-text {
+    margin: 6px 0 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.dlg-done .dlg-btn + .dlg-btn {
+    margin-top: 10px;
+}
+
+/* The invite window (the frame above is shared) */
+.iv-benefits {
+    display: grid;
+    gap: 12px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.iv-benefit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 15px;
+}
+
+.iv-benefit-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    color: var(--lx-amber);
+}
+
+.iv-benefits + .dlg-label {
+    margin-top: 20px;
+}
+
+.iv-link {
+    text-overflow: ellipsis;
+}
+
+.dlg-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.iv-status:empty {
+    display: none;
+}
+
+.iv-status {
+    margin: 10px 0 0;
+    color: var(--lx-mint);
+    font-size: 14px;
+}
+
+.iv-status.is-error {
+    color: #FF8A8A;
+}
+
+/* The confirm window (the frame above is shared) */
+.cf-message {
+    margin: 8px 0 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.dlg-btn--danger {
+    border-color: #D13438;
+    background: #D13438;
+    color: #FFFFFF;
+}
+
+.dlg-btn--danger:hover {
+    background: #B92B2F;
+}
+
+/* The Pings window (the frame above is shared); it covers a full screen game */
+.pg-overlay {
+    z-index: 100000;
+}
+
+.pg-dialog {
+    max-width: 560px;
+}
+
+.pg-loading {
+    margin: 0;
+    padding: 56px 0;
+    color: var(--lx-muted);
+    font-size: 15px;
+    text-align: center;
+}
+
+.pg-card {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 16px;
+    border: 1px solid var(--lx-line);
+    border-radius: 14px;
+}
+
+.pg-text {
+    margin: 12px 0 18px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    font-size: 15px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* "Post on Pings" over a finished game */
+.ping-share-btn {
+    position: absolute;
+    z-index: 50;
+    bottom: 16px;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--lx-line);
+    border-radius: 999px;
+    background: var(--lx-surface);
+    transform: translateX(-50%);
+}
+
+.ping-share-btn[hidden] {
+    display: none;
+}
+
+.ping-share-btn-main {
+    height: 40px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+    font: 700 15px var(--lx-body);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.ping-share-btn-main:hover {
+    background: #FFC46B;
+}
+
+.ping-share-btn-dismiss {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 20px;
+    background: none;
+    color: var(--lx-muted);
+    cursor: pointer;
+}
+
+.ping-share-btn-dismiss:hover {
+    background: var(--lx-raised);
+    color: var(--lx-ink);
+}
+
+@media (max-width: 768px) {
+    /* Rises from the bottom like the other sheets */
+    .dlg-overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .dlg {
+        max-width: none;
+        max-height: 90vh;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+        border-radius: 20px 20px 0 0;
+    }
+}
+
+/* ---------- About (#/about) ---------- */
+
+.ab-page {
+    max-width: 1080px;
+    padding-top: 8px;
+    color: var(--lx-ink);
+}
+
+.ab-hero {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 28px;
+    padding: 24px;
+    border: 1px solid var(--lx-line);
+    border-radius: 18px;
+    background: var(--lx-surface);
+}
+
+.ab-logo {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+}
+
+.ab-hero-text {
+    min-width: 0;
+}
+
+.ab-heading {
+    margin: 0 0 4px;
+    font: 700 32px var(--lx-head);
+    letter-spacing: -0.5px;
+}
+
+.ab-lead {
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 16px;
+}
+
+.ab-counts {
+    margin: 10px 0 0;
+    color: var(--lx-amber);
+    font-weight: 600;
+    font-size: 14px;
+}
+
+/* Columns: how it works and Steem on the left, the updates on the right */
+.ab-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 32px;
+    align-items: start;
+}
+
+.ab-main,
+.ab-side {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    min-width: 0;
+}
+
+.ab-title {
+    margin: 0 0 10px;
+    font: 700 20px var(--lx-head);
+}
+
+.ab-card {
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--lx-line);
+    border-radius: 16px;
+    background: var(--lx-surface);
+    list-style: none;
+}
+
+.ab-card > li + li {
+    border-top: 1px solid var(--lx-line);
+}
+
+/* How it works */
+.ab-step {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    color: var(--lx-ink);
+    text-decoration: none;
+}
+
+.ab-step:hover {
+    background: var(--lx-raised);
+}
+
+.ab-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--lx-raised);
+    color: var(--lx-chip-ink);
+}
+
+.ab-icon--leaderboard,
+.ab-icon--quest {
+    background: rgba(255, 181, 71, 0.14);
+    color: var(--lx-amber);
+}
+
+.ab-icon--level {
+    background: rgba(91, 227, 166, 0.12);
+    color: var(--lx-mint);
+}
+
+.ab-step-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.ab-step-title {
+    font-weight: 600;
+}
+
+.ab-step-desc {
+    color: var(--lx-muted);
+    font-size: 14px;
+}
+
+.ab-go {
+    flex: none;
+    color: var(--lx-dim);
+}
+
+/* Steem */
+.ab-steem {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 18px;
+}
+
+.ab-steem-logo {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+}
+
+.ab-steem-title {
+    margin: 0 0 4px;
+    font: 700 17px var(--lx-head);
+}
+
+.ab-steem-text {
+    margin: 0;
+    color: var(--lx-muted);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* Latest updates */
+.ab-release {
+    padding: 14px 16px;
+}
+
+.ab-release-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.ab-release-version {
+    font: 700 15px var(--lx-head);
+}
+
+.ab-release-date {
+    color: var(--lx-dim);
+    font-size: 13px;
+}
+
+.ab-changes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ab-change {
+    color: var(--lx-muted);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.ab-area {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--lx-chip);
+    color: var(--lx-chip-ink);
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.ab-version {
+    margin: -14px 0 0;
+    color: var(--lx-dim);
+    font-size: 13px;
+}
+
+.ab-step:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: -2px;
+}
+
+@media (max-width: 1100px) {
+    .ab-body {
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: 24px;
+    }
+}
+
+@media (max-width: 768px) {
+    /* Below the fixed navbar, above the tab bar */
+    .ab-page {
+        padding: 60px 0 calc(var(--lx-tabbar-h) + 28px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .ab-hero {
+        gap: 16px;
+        margin-bottom: 26px;
+        padding: 18px;
+    }
+
+    .ab-logo {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+    }
+
+    .ab-heading {
+        font-size: 26px;
+    }
+
+    .ab-lead {
+        font-size: 15px;
+    }
+
+    .ab-body {
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+    }
+
+    .ab-main,
+    .ab-side {
+        gap: 26px;
+    }
+
+    .ab-title {
+        font-size: 18px;
+    }
+
+    .ab-step {
+        padding: 12px;
+    }
+}
+
+/* ---------- One-message pages: 404, sign-in required ---------- */
+
+.lx-message {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 96px 16px;
+    color: var(--lx-ink);
+    text-align: center;
+}
+
+.lx-message-title {
+    margin: 0 0 8px;
+    font: 700 28px var(--lx-head);
+}
+
+.lx-message-text {
+    margin: 0 0 22px;
+    color: var(--lx-muted);
+    line-height: 1.5;
+}
+
+.lx-message-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--lx-line);
+    border-radius: 12px;
+    background: var(--lx-surface);
+    color: var(--lx-ink);
+    font: 600 14px var(--lx-body);
+    text-decoration: none;
+}
+
+.lx-message-btn:hover {
+    background: var(--lx-raised);
+}
+
+.lx-message-btn--primary {
+    border-color: var(--lx-amber);
+    background: var(--lx-amber);
+    color: var(--lx-amber-ink);
+}
+
+.lx-message-btn--primary:hover {
+    background: #FFC46B;
+}
+
+.lx-message-btn:focus-visible {
+    outline: 2px solid var(--lx-amber);
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .lx-message {
+        padding-top: 120px;
+    }
+}
+
+/* ---------- Phones: the account sheet ---------- */
+
+/* The avatar opens the navbar menu. The tab bar already holds the pages, so the
+   menu drops its links and rises from the bottom as the account card alone. */
+@media (max-width: 768px) {
+    /* A blurred backdrop would make the navbar the box the fixed sheet sits in */
+    .navbar {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    /* Over the tab bar while the sheet is open */
+    .navbar:has(.nav-menu.active) {
+        z-index: 1002;
+    }
+
+    /* Dims the page; a tap on it closes the sheet (nav.js closes on any outside click).
+       Under .navbar .container (z-index 1), which holds the sheet */
+    .navbar:has(.nav-menu.active)::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        background: rgba(4, 5, 10, 0.6);
+    }
+
+    .navbar .nav-menu,
+    .navbar .nav-menu.active {
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: auto;
+        height: auto;
+        max-height: 85vh;
+        padding: 30px 20px calc(20px + env(safe-area-inset-bottom));
+        border: 1px solid var(--lx-line);
+        border-bottom: 0;
+        border-radius: 24px 24px 0 0;
+        background: var(--lx-ground);
+        box-shadow: none;
+        transform: none;
+        transition: none;
+    }
+
+    .navbar .nav-menu::before {
+        content: '';
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        width: 40px;
+        height: 4px;
+        margin-left: -20px;
+        border-radius: 2px;
+        background: var(--lx-line);
+    }
+
+    .navbar .nav-menu:not(.active) {
+        visibility: hidden;
+    }
+
+    /* auth.js shows the links with an inline display: only !important hides them here */
+    .navbar .nav-links {
+        display: none !important;
+    }
+
+    /* Name on top, the card, logout at the foot */
+    .navbar .nav-logout {
+        display: contents;
+    }
+
+    .navbar .nav-username-top {
+        order: 1;
+        margin: 0 0 14px 4px;
+        color: var(--lx-ink);
+        font: 700 18px var(--lx-head);
+    }
+
+    .navbar .nav-multiplier-card {
+        order: 2;
+        width: auto;
+        margin: 0 !important;
+    }
+
+    .navbar .nav-level-card {
+        order: 3;
+        width: auto;
+        margin: 0 !important;
+    }
+
+    .nav-install {
+        order: 4;
+        height: 48px;
+        margin-top: 14px;
+        border-radius: 14px;
+        font-size: 15px;
+    }
+
+    .navbar .nav-logout #logoutBtn {
+        order: 5;
+        width: 100%;
+        max-width: none;
+        height: 48px;
+        margin-top: 14px;
+        border-radius: 14px;
+        color: #FF8095;
+        font-size: 15px;
+    }
+}

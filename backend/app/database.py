@@ -392,12 +392,6 @@ def update_user_xp(user_id: str, xp_amount: float) -> Optional[dict]:
         
         return user.to_dict()
 
-def get_all_users() -> List[dict]:
-    """Retrieve all users (excluding anonymous)."""
-    with get_db_session() as session:
-        users = session.query(User).filter(User.is_anonymous == 0).order_by(desc(User.created_at)).all()
-        return [user.to_dict() for user in users]
-
 # ============ XP RULES MANAGEMENT ============
 
 def create_xp_rule(
@@ -924,34 +918,6 @@ def migrate_add_game_scores():
 
 # ============ GAME STATUS MANAGEMENT ============
 
-def create_game_status(status_data: dict) -> dict:
-    """Create a new game status."""
-    with get_db_session() as session:
-        now = datetime.now(timezone.utc).isoformat()
-        
-        # Check if status_code already exists
-        existing = session.query(GameStatus).filter(
-            GameStatus.status_code == status_data['status_code']
-        ).first()
-        if existing:
-            raise ValueError(f"Status code '{status_data['status_code']}' already exists")
-        
-        status = GameStatus(
-            status_name=status_data['status_name'],
-            status_code=status_data['status_code'],
-            description=status_data.get('description', ''),
-            display_order=status_data.get('display_order', 0),
-            is_active=1 if status_data.get('is_active', True) else 0,
-            created_at=now,
-            updated_at=now
-        )
-        
-        session.add(status)
-        session.flush()
-        
-        return status.to_dict()
-
-
 def get_all_game_statuses() -> List[dict]:
     """Retrieve all game statuses ordered by display_order."""
     with get_db_session() as session:
@@ -971,57 +937,6 @@ def get_game_status_by_code(status_code: str) -> Optional[dict]:
     with get_db_session() as session:
         status = session.query(GameStatus).filter(GameStatus.status_code == status_code).first()
         return status.to_dict() if status else None
-
-
-def update_game_status(status_id: int, status_data: dict) -> Optional[dict]:
-    """Update an existing game status."""
-    with get_db_session() as session:
-        status = session.query(GameStatus).filter(GameStatus.status_id == status_id).first()
-        
-        if not status:
-            return None
-        
-        now = datetime.now(timezone.utc).isoformat()
-        
-        if 'status_name' in status_data:
-            status.status_name = status_data['status_name']
-        if 'status_code' in status_data:
-            # Check for conflicts
-            existing = session.query(GameStatus).filter(
-                GameStatus.status_code == status_data['status_code'],
-                GameStatus.status_id != status_id
-            ).first()
-            if existing:
-                raise ValueError(f"Status code '{status_data['status_code']}' already exists")
-            status.status_code = status_data['status_code']
-        if 'description' in status_data:
-            status.description = status_data['description']
-        if 'display_order' in status_data:
-            status.display_order = status_data['display_order']
-        if 'is_active' in status_data:
-            status.is_active = 1 if status_data['is_active'] else 0
-        
-        status.updated_at = now
-        session.flush()
-        
-        return status.to_dict()
-
-
-def delete_game_status(status_id: int) -> bool:
-    """Delete a game status from the database."""
-    with get_db_session() as session:
-        status = session.query(GameStatus).filter(GameStatus.status_id == status_id).first()
-        
-        if not status:
-            return False
-        
-        # Check if any games are using this status
-        games_using_status = session.query(Game).filter(Game.status_id == status_id).count()
-        if games_using_status > 0:
-            raise ValueError(f"Cannot delete status: {games_using_status} game(s) are using it")
-        
-        session.delete(status)
-        return True
 
 
 def get_active_game_statuses() -> List[dict]:

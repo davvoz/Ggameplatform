@@ -120,7 +120,6 @@ echo.
 echo   🔗 Endpoints disponibili:
 echo      GET  /push/vapid-public-key  - Ottieni chiave pubblica
 echo      POST /push/subscribe         - Registra subscription
-echo      POST /push/test/{user_id}    - Test notifica
 echo.
 
 :: Cleanup

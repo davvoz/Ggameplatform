@@ -5,13 +5,14 @@ API endpoints for Web Push notification subscriptions and sending.
 
 from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
-from typing import Annotated, Optional, List, Dict, Any
+from typing import Annotated, Optional
 from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 import logging
 import os
+import secrets
 
 from app.database import get_db
 from app.models import PushSubscription, User
@@ -181,105 +182,43 @@ async def unsubscribe_from_push(
     return {"success": True, "deactivated_count": result}
 
 
-@router.get("/push/subscriptions/{user_id}", tags=["push-notifications"])
-async def get_user_subscriptions(
-    user_id: str,
-    db: DbSession,
-):
-    """Get all push subscriptions for a user."""
-    subscriptions = db.query(PushSubscription).filter(
-        PushSubscription.user_id == user_id
-    ).all()
-    
-    return {
-        "user_id": user_id,
-        "subscriptions": [sub.to_dict() for sub in subscriptions],
-        "active_count": sum(1 for s in subscriptions if s.is_active)
-    }
+def _require_admin_key(request: Request) -> None:
+    """Reject the call unless it carries the admin API key."""
+    expected_key = os.getenv("ADMIN_API_KEY", "")
+    admin_key = request.headers.get("X-Admin-API-Key", "")
+    if not expected_key or not secrets.compare_digest(admin_key.encode(), expected_key.encode()):
+        raise HTTPException(status_code=403, detail="Admin API key required to send notifications")
 
 
-@router.post("/push/send", tags=["push-notifications"])
+@router.post(
+    "/push/send",
+    tags=["push-notifications"],
+    responses={
+        403: {"description": "Admin API key missing or wrong"},
+        503: {"description": "Push notifications not configured"},
+    },
+)
 @limiter.limit("30/minute")
-async def send_push_notification(
-    request: Request,
-    notification: PushNotificationSend,
-    db: DbSession,
-):
+async def send_push_notification(request: Request, notification: PushNotificationSend):
     """
-    Send a push notification.
-    If user_id is provided, send to that user only.
-    Otherwise, requires admin key and broadcasts to all users.
+    Send a push notification to one user (user_id given) or to everybody.
+    Always requires the admin API key.
     """
+    _require_admin_key(request)
+
     if not push_service.is_configured():
         raise HTTPException(
             status_code=503,
             detail="Push notifications not configured. VAPID keys missing."
         )
-    
+
+    content = {
+        "title": notification.title,
+        "body": notification.body,
+        "icon": notification.icon,
+        "url": notification.url,
+        "tag": notification.tag,
+    }
     if notification.user_id:
-        # Send to specific user
-        result = send_push_to_user(
-            user_id=notification.user_id,
-            title=notification.title,
-            body=notification.body,
-            icon=notification.icon,
-            url=notification.url,
-            tag=notification.tag
-        )
-    else:
-        # Broadcast requires admin API key
-        admin_key = request.headers.get("X-Admin-API-Key")
-        expected_key = os.getenv("ADMIN_API_KEY", "")
-        
-        if not admin_key or admin_key != expected_key:
-            raise HTTPException(
-                status_code=403,
-                detail="Admin API key required for broadcast notifications"
-            )
-        
-        result = send_push_to_all_users(
-            title=notification.title,
-            body=notification.body,
-            icon=notification.icon,
-            url=notification.url,
-            tag=notification.tag
-        )
-    
-    return result
-
-
-@router.post("/push/test/{user_id}", tags=["push-notifications"])
-@limiter.limit("5/minute")
-async def send_test_notification(
-    request: Request,
-    user_id: str,
-    db: DbSession,
-):
-    """Send a test push notification to a user."""
-    if not push_service.is_configured():
-        raise HTTPException(
-            status_code=503,
-            detail="Push notifications not configured"
-        )
-    
-    # Verify user has active subscriptions
-    active_count = db.query(PushSubscription).filter(
-        PushSubscription.user_id == user_id,
-        PushSubscription.is_active == 1
-    ).count()
-    
-    if active_count == 0:
-        raise HTTPException(
-            status_code=404,
-            detail="No active push subscriptions for this user"
-        )
-    
-    result = send_push_to_user(
-        user_id=user_id,
-        title="🎮 Test Notification",
-        body="Push notifications are working! You'll receive updates about quests, rewards, and more.",
-        url="/",
-        tag="test"
-    )
-    
-    return result
+        return send_push_to_user(user_id=notification.user_id, **content)
+    return send_push_to_all_users(**content)

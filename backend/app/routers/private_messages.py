@@ -3,6 +3,8 @@ Private Messages Router
 
 REST endpoints for user connections and private messaging.
 WebSocket endpoint for real-time private chat.
+
+Who is calling always comes from the session cookie, never from the request.
 """
 
 import uuid
@@ -17,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db, get_db_session
 from app.repositories import UserConnectionRepository, PrivateMessageRepository, UserRepository
 from app.models import PrivateMessage
+from app.user_auth import WS_SESSION_REQUIRED, CurrentUserId, get_socket_user_id
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +30,11 @@ _UNKNOWN_USERNAME = "Unknown"
 _KEY_REQUESTER_USERNAME = "requester_username"
 
 # REST router for connections and message history
-rest_router = APIRouter(prefix="/api/private-messages", tags=["private-messages"])
+rest_router = APIRouter(
+    prefix="/api/private-messages",
+    tags=["private-messages"],
+    responses={401: {"description": "Not logged in"}},
+)
 
 # WebSocket router for real-time DM
 ws_router = APIRouter(prefix="/ws/private-messages", tags=["private-messages-ws"])
@@ -93,7 +100,8 @@ class PrivateMessageManager:
     async def send_to_user(self, user_id: str, payload: dict) -> bool:
         """Send a JSON payload to every socket of a user. Returns True if any got it."""
         sent = False
-        for ws in list(self.connections.get(user_id, [])):
+        # A copy: a failed socket is removed from the live list inside the loop
+        for ws in self.connections.get(user_id, []).copy():
             try:
                 await ws.send_json(payload)
                 sent = True
@@ -148,7 +156,7 @@ class ConnectionValidator:
 
 @rest_router.post("/connections/request", responses={400: {"description": "Cannot connect to yourself"}, 409: {"description": "Already connected or request pending"}})
 async def request_connection(
-    requester_id: Annotated[str, Query(..., min_length=1)],
+    requester_id: CurrentUserId,
     receiver_id: Annotated[str, Query(..., min_length=1)],
     db: Annotated[Session, Depends(get_db)],
 ):
@@ -214,12 +222,12 @@ async def _notify_connection_request(connection, requester_id: str) -> None:
 
 
 @rest_router.post("/connections/{connection_id}/accept", responses={404: {"description": _MSG_CONNECTION_NOT_FOUND}, 403: {"description": "Only the receiver can accept"}, 400: {"description": "Connection is not pending"}})
-def accept_connection(
+async def accept_connection(
     connection_id: int,
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ):
-    """Accept a pending connection request."""
+    """Accept a pending connection request and tell the requester right away."""
     repo = UserConnectionRepository(db)
     conn = repo.get_by_id(connection_id)
 
@@ -232,13 +240,15 @@ def accept_connection(
 
     now = datetime.now(timezone.utc).isoformat()
     updated = repo.update_status(connection_id, _STATUS_ACCEPTED, now)
-    return updated.to_dict()
+    result = updated.to_dict()
+    await pm_manager.send_to_user(updated.requester_id, {"type": "connection_accepted", "connection": result})
+    return result
 
 
 @rest_router.post("/connections/{connection_id}/reject", responses={404: {"description": _MSG_CONNECTION_NOT_FOUND}, 403: {"description": "Only the receiver can reject"}, 400: {"description": "Connection is not pending"}})
 def reject_connection(
     connection_id: int,
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ):
     """Reject a pending connection request."""
@@ -260,7 +270,7 @@ def reject_connection(
 @rest_router.delete("/connections/{connection_id}", responses={404: {"description": _MSG_CONNECTION_NOT_FOUND}, 403: {"description": "Not part of this connection"}})
 def disconnect_connection(
     connection_id: int,
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ):
     """Remove an accepted connection between two users."""
@@ -277,17 +287,37 @@ def disconnect_connection(
     return {"success": True, "message": "Connection removed"}
 
 
+def _last_message_preview(message: Optional[PrivateMessage]) -> Optional[dict]:
+    """The fields a conversation list needs to show the newest message."""
+    if message is None:
+        return None
+    return {
+        "message_id": message.message_id,
+        "sender_id": message.sender_id,
+        "text": message.text or "",
+        "timestamp": message.timestamp_ms,
+    }
+
+
+def _conversation_sort_key(entry: dict) -> tuple:
+    """Newest conversation first; connections with no messages by connection date."""
+    last = entry.get("last_message")
+    return (last is not None, last["timestamp"] if last else 0, entry.get("updated_at") or "")
+
+
 @rest_router.get("/connections")
 def get_connections(
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ):
-    """Return accepted connections for a user, enriched with usernames and unread counts."""
+    """Return accepted connections for a user, enriched with usernames, unread counts
+    and the newest message, newest conversation first."""
     conn_repo = UserConnectionRepository(db)
     user_repo = UserRepository(db)
     msg_repo = PrivateMessageRepository(db)
     connections = conn_repo.get_accepted_for_user(user_id)
     unread_map = msg_repo.count_unread_per_peer(user_id)
+    last_map = msg_repo.get_last_message_per_peer(user_id)
 
     result = []
     for conn in connections:
@@ -298,14 +328,16 @@ def get_connections(
         entry["peer_id"] = peer_id
         entry["peer_username"] = peer_username
         entry["unread_count"] = unread_map.get(peer_id, 0)
+        entry["last_message"] = _last_message_preview(last_map.get(peer_id))
         result.append(entry)
 
+    result.sort(key=_conversation_sort_key, reverse=True)
     return result
 
 
 @rest_router.get("/connections/pending")
 def get_pending_connections(
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ):
     """Return pending connection requests received by the user, enriched with requester info."""
@@ -326,11 +358,11 @@ def get_pending_connections(
 
 @rest_router.get("/connections/status")
 def get_connection_status(
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     other_id: Annotated[str, Query(..., min_length=1)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """Check the connection status between two users."""
+    """Check the connection status between the caller and another user."""
     repo = UserConnectionRepository(db)
     conn = repo.find_connection(user_id, other_id)
     if not conn:
@@ -346,11 +378,11 @@ def get_connection_status(
 
 @rest_router.get("/conversation", responses={403: {"description": "Users are not connected"}})
 def get_conversation(
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     peer_id: Annotated[str, Query(..., min_length=1)],
     db: Annotated[Session, Depends(get_db)],
 ):
-    """Return message history between two connected users."""
+    """Return the message history between the caller and a connected user."""
     if not ConnectionValidator.are_connected(db, user_id, peer_id):
         raise HTTPException(status_code=403, detail="Users are not connected")
 
@@ -365,7 +397,7 @@ def get_conversation(
 
 @rest_router.get("/unread-count")
 def get_unread_count(
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ):
     """Return total unread message count for a user."""
@@ -375,7 +407,7 @@ def get_unread_count(
 
 @rest_router.get("/unread-summary")
 def get_unread_summary(
-    user_id: Annotated[str, Query(..., min_length=1)],
+    user_id: CurrentUserId,
     db: Annotated[Session, Depends(get_db)],
 ):
     """Return total unread messages + pending connection requests count."""
@@ -395,9 +427,10 @@ def get_unread_summary(
 async def private_messages_ws(websocket: WebSocket):
     """
     WebSocket endpoint for real-time private messaging.
+    The user is the owner of the session cookie; without one the socket is closed.
 
     Client -> Server message types:
-    - join: { type: "join", user_id: str }
+    - join: { type: "join" }
     - private_message: { type: "private_message", receiver_id: str, text: str }
     - edit_message: { type: "edit_message", message_id: str, text: str }
     - mark_read: { type: "mark_read", sender_id: str }
@@ -407,6 +440,7 @@ async def private_messages_ws(websocket: WebSocket):
     - private_message: { type: "private_message", message: PMMessage }
     - message_edited: { type: "message_edited", message_id, text, is_edited, edited_at }
     - connection_request: { type: "connection_request", ... }
+    - connection_accepted: { type: "connection_accepted", connection } (to the requester)
     - error: { type: "error", error: str }
     - pong: { type: "pong" }
     """
@@ -420,9 +454,9 @@ async def private_messages_ws(websocket: WebSocket):
             await websocket.close(code=4001, reason="First message must be join")
             return
 
-        user_id = join_data.get("user_id")
+        user_id = get_socket_user_id(websocket)
         if not user_id:
-            await websocket.close(code=4002, reason="Missing user_id")
+            await websocket.close(code=WS_SESSION_REQUIRED, reason="Login required")
             return
 
         pm_manager.connect(websocket, user_id)
@@ -535,14 +569,14 @@ async def _handle_private_message(sender_id: str, data: dict) -> None:
 
 
 def _resolve_reply_to(message: PMMessage, data: dict) -> None:
-    """Resolve reply-to information for a private message if provided."""
+    """Resolve reply-to information if provided; only messages of the same conversation."""
     reply_to_id = (data.get("reply_to_id") or "").strip() or None
     if not reply_to_id:
         return
     try:
         with get_db_session() as db:
             ref = db.query(PrivateMessage).filter(PrivateMessage.message_id == reply_to_id).first()
-            if ref:
+            if ref and {ref.sender_id, ref.receiver_id} == {message.sender_id, message.receiver_id}:
                 user_repo = UserRepository(db)
                 ref_sender = user_repo.get_by_id(ref.sender_id)
                 message.reply_to_id = reply_to_id

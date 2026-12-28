@@ -856,11 +856,6 @@
    Game Detail Page
    ======================================== */
 
-.game-detail {
-    max-width: 900px;
-    margin: 0 auto;
-}
-
 .back-btn {
     padding: var(--spacing-sm) var(--spacing-lg);
     background: var(--surface);
@@ -878,72 +873,6 @@
     background: var(--primary-color);
     border-color: var(--primary-color);
     color: var(--background);
-}
-
-.detail-content {
-    background: var(--background-light);
-    border-radius: var(--radius-lg);
-    padding: var(--spacing-xl);
-    border: 1px solid var(--border);
-}
-
-.detail-header {
-    display: grid;
-    grid-template-columns: 300px 1fr;
-    gap: var(--spacing-xl);
-    margin-bottom: var(--spacing-xl);
-}
-
-.detail-thumbnail {
-    width: 100%;
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-lg);
-}
-
-.detail-title {
-    font-size: 2rem;
-    margin-bottom: var(--spacing-sm);
-    color: var(--text-primary);
-}
-
-.detail-author,
-.detail-version {
-    color: var(--text-secondary);
-    margin-bottom: var(--spacing-xs);
-}
-
-.detail-meta {
-    display: flex;
-    gap: var(--spacing-md);
-    margin: var(--spacing-md) 0;
-}
-
-.detail-category,
-.detail-rating {
-    padding: var(--spacing-sm) var(--spacing-md);
-    background: var(--surface);
-    border-radius: var(--radius-md);
-    font-size: 0.9rem;
-}
-
-.detail-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--spacing-sm);
-    margin-top: var(--spacing-md);
-}
-
-.detail-description {
-    color: var(--text-secondary);
-    line-height: 1.8;
-    margin-bottom: var(--spacing-xl);
-}
-
-.detail-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: var(--spacing-md);
-    margin-bottom: var(--spacing-xl);
 }
 
 .stat {
@@ -1003,15 +932,6 @@
         gap: var(--spacing-md);
     }
 
-    .detail-header {
-        grid-template-columns: 1fr;
-    }
-
-    .detail-thumbnail {
-        max-width: 300px;
-        margin: 0 auto;
-    }
-
     .catalog {
         padding-top: calc(var(--spacing-lg) + 75px);
     }
@@ -1029,13 +949,6 @@
         grid-template-columns: 1fr;
     }
 
-    .detail-content {
-        padding: var(--spacing-md);
-    }
-
-    .detail-title {
-        font-size: 1.5rem;
-    }
 }
 
 /* ─── Catalog Footer ─── */

@@ -1,0 +1,21 @@
+/* Arcade Lounge colours and fonts: the site (index.html) and the sign-in page (auth.html) */
+
+:root {
+    --lx-ground: #0B0D17;
+    --lx-surface: #151829;
+    --lx-raised: #1E2238;
+    --lx-line: #262A40;
+    --lx-ink: #F3F4FA;
+    --lx-muted: #A3A8C3;
+    --lx-dim: #8E93AE;
+    --lx-amber: #FFB547;
+    --lx-amber-ink: #1A1206;
+    --lx-mint: #5BE3A6;
+    --lx-chip: #23284A;
+    --lx-grid: rgba(140, 150, 220, 0.16);
+    --lx-chip-ink: #C9CCF5;
+    --lx-head: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+    --lx-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --lx-pixel: 'Silkscreen', ui-monospace, monospace;
+    --lx-tabbar-h: 64px;
+}

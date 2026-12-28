@@ -1,10 +1,12 @@
+import time
+
 from fastapi import APIRouter, HTTPException, Request, Response, Query, BackgroundTasks
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from typing import Annotated, Optional, Dict, Any
 from app.database import (
     create_user, get_user_by_id, get_user_by_username,
-    get_all_users,
-    create_game_session, end_game_session, get_user_sessions,
+    create_game_session, end_game_session,
     get_game_by_id
 )
 from app.user_auth import (
@@ -22,6 +24,8 @@ limiter = Limiter(key_func=get_remote_address)
 # ============ CONSTANTS ============
 
 USER_NOT_FOUND = "User not found"
+# A signed sign-in message is refused after this, so an old one cannot be reused
+SIGN_IN_MESSAGE_MAX_AGE_SECONDS = 300
 
 # Reusable description strings (Sonar S1192) and response docs (Sonar S8415).
 # Merged responses are spelled out as literal dicts rather than `**`-merged:
@@ -39,6 +43,11 @@ _RESP_400_401 = {400: {"description": _DESC_400}, 401: {"description": _DESC_401
 _RESP_400_404 = {400: {"description": _DESC_400}, 404: {"description": _DESC_404}}
 _RESP_400_500 = {400: {"description": _DESC_400}, 500: {"description": _DESC_500}}
 _RESP_404_500 = {404: {"description": _DESC_404}, 500: {"description": _DESC_500}}
+_RESP_STEEM_SIGN_IN = {
+    400: {"description": _DESC_400},
+    401: {"description": _DESC_401},
+    503: {"description": "Steem blockchain unreachable"},
+}
 # Endpoints gated by CurrentUserId + require_owner (session cookie ownership check)
 _RESP_OWNER = {401: {"description": _DESC_401}, 403: {"description": _DESC_403}}
 
@@ -106,36 +115,32 @@ async def create_anonymous_user(request: Request, response: Response, data: Opti
         "user": user
     }
 
-@router.post("/steem-auth", responses=_RESP_400)
+def _check_sign_in_message(username: str, message: str) -> None:
+    """Raise 400 unless message is "username|seconds", signed in the last minutes."""
+    parts = message.split('|')
+    if len(parts) != 2 or not parts[1].isdecimal():
+        raise HTTPException(status_code=400, detail="Invalid message format")
+    if parts[0] != username:
+        raise HTTPException(status_code=400, detail="Invalid message format: Username mismatch")
+    if abs(time.time() - int(parts[1])) > SIGN_IN_MESSAGE_MAX_AGE_SECONDS:
+        raise HTTPException(status_code=400, detail="Signature expired: check the clock of this device and try again.")
+
+
+@router.post("/steem-auth", responses=_RESP_STEEM_SIGN_IN)
 async def authenticate_with_steem(auth_data: SteemKeychainAuth, response: Response, request: Request):
     """Authenticate user with Steem Keychain signature."""
     try:
-        # Verifica che il messaggio sia valido (timestamp recente per evitare replay attacks)
-        import time
-        try:
-            message_parts = auth_data.message.split('|')
-            if len(message_parts) != 2:
-                raise ValueError("Invalid message format")
-            
-            message_username = message_parts[0]
-            timestamp = int(message_parts[1])
-            
-            # Verifica username
-            if message_username != auth_data.username:
-                raise ValueError("Username mismatch")
-            
-            # Verifica che il timestamp sia recente (max 5 minuti)
-            current_time = int(time.time())
-            if abs(current_time - timestamp) > 300:
-                raise ValueError("Signature expired")
-                
-        except (ValueError, IndexError) as e:
-            raise HTTPException(status_code=400, detail=f"Invalid message format: {str(e)}")
-        
-        # Verifica la firma usando la libreria steem
-        # NOTA: In produzione, verifica la firma con la chiave pubblica posting di Steem
-        # Per ora accettiamo la firma (da implementare con steem-python)
-        
+        _check_sign_in_message(auth_data.username, auth_data.message)
+        from app.steem_checker import verify_signed_message
+        verification = await run_in_threadpool(
+            verify_signed_message, auth_data.username, auth_data.message, auth_data.signature
+        )
+        if not verification["success"]:
+            raise HTTPException(
+                status_code=503 if verification.get("unavailable") else 401,
+                detail=verification["message"]
+            )
+
         # Cerca utente esistente o creane uno nuovo
         user = get_user_by_username(auth_data.username)
         
@@ -193,10 +198,12 @@ async def authenticate_with_steem(auth_data: SteemKeychainAuth, response: Respon
             }
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Steem authentication failed: {str(e)}")
 
-@router.post("/steem-posting-key-auth", responses={400: {"description": _DESC_400}, 401: {"description": _DESC_401}, 503: {"description": "Steem blockchain unreachable"}})
+@router.post("/steem-posting-key-auth", responses=_RESP_STEEM_SIGN_IN)
 async def authenticate_with_posting_key(auth_data: SteemPostingKeyAuth, response: Response, request: Request):
     """Authenticate user with Steem posting key.
     
@@ -286,16 +293,6 @@ async def authenticate_with_posting_key(auth_data: SteemPostingKeyAuth, response
         raise
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Posting key authentication failed: {str(e)}")
-
-@router.get("/")
-async def list_users():
-    """Get all registered users (admin endpoint)."""
-    users = get_all_users()
-    return {
-        "success": True,
-        "count": len(users),
-        "users": users
-    }
 
 @router.get("/{user_id}", responses=_RESP_404)
 async def get_user(user_id: str):

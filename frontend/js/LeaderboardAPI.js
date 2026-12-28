@@ -120,6 +120,16 @@ class LeaderboardAPI {
             throw error;
         }
     }
+
+    /**
+     * A user's place in this week's leaderboard of every ranked game
+     * @param {string} userId - User ID
+     */
+    static async getUserWeeklyStandings(userId) {
+        const response = await fetch(`${API_URL}/api/leaderboard/user-weekly-standings/${encodeURIComponent(userId)}`);
+        if (!response.ok) throw new Error('Failed to fetch weekly standings');
+        return await response.json();
+    }
 }
 
 // ES6 export

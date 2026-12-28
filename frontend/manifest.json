@@ -6,8 +6,8 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#667eea",
+  "background_color": "#0B0D17",
+  "theme_color": "#0B0D17",
   "orientation": "portrait-primary",
   "icons": [
     {
@@ -101,7 +101,7 @@
       "name": "Profile",
       "short_name": "Profile",
       "description": "View your profile and stats",
-      "url": "/#profile",
+      "url": "/#/profile",
       "icons": [
         {
           "src": "/icons/icon-192x192.png",
@@ -113,7 +113,7 @@
       "name": "Leaderboard",
       "short_name": "Rankings",
       "description": "Check the leaderboard",
-      "url": "/#leaderboard",
+      "url": "/#/leaderboard",
       "icons": [
         {
           "src": "/icons/icon-192x192.png",

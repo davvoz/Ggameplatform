@@ -1,106 +1,32 @@
 import AuthManager from './auth.js';
 import { checkUnclaimedQuests } from './nav.js';
-import { showLevelUpModal } from './level-widget.js';
+import { showLevelUpModal } from './levelUp/LevelUpDialog.js';
+import { hasGame, matchesFilter, isReadyToClaim, xpToClaim, gameTitle, progressText, questPrizeChips, emptyFilterText } from './quests/questView.js';
+
+/** game_id → title, for the game group headings; filled when the page loads */
+let gameTitles = new Map();
+
+async function loadGameTitles() {
+    try {
+        const { fetchGames } = await import('./api.js');
+        const games = await fetchGames();
+        return new Map(games.map(game => [game.game_id, game.title]));
+    } catch {
+        // headings fall back to the readable game id
+        return new Map();
+    }
+}
 
 /**
- * Highlight the "Da Claimare" filter button when there are unclaimed rewards
+ * Mark the Claimable filter when rewards are waiting
  */
 function highlightReadyFilter(quests) {
     const readyFilterBtn = document.querySelector('.quest-filter-btn[data-filter="ready"]');
-
-    
-    if (!readyFilterBtn) {
-
-        return;
-    }
-    
-    // Count quests ready to claim (completed but not claimed)
-    const unclaimedCount = quests.filter(quest => {
-        const progress = quest.progress || {};
-        const isReady = progress.is_completed === true && 
-               (progress.is_claimed === false || progress.is_claimed === 0);
-        return isReady;
-    }).length;
-    
-
-    
-    if (unclaimedCount > 0) {
-
-        readyFilterBtn.classList.add('has-unclaimed');
-    } else {
-
-        readyFilterBtn.classList.remove('has-unclaimed');
-    }
+    readyFilterBtn?.classList.toggle('has-unclaimed', quests.some(isReadyToClaim));
 }
 
 /**
- * Create reward claim animation
- */
-function createRewardAnimation(questCard, xpReward, coinsReward) {
-    const rewards = [];
-    
-    // Create XP particles
-    for (let i = 0; i < 10; i++) {
-        const particle = document.createElement('div');
-        particle.className = 'reward-particle xp-particle';
-        particle.textContent = `+${Math.floor(xpReward / 10)} XP`;
-        particle.style.left = `${Math.random() * 100}%`;
-        particle.style.animationDelay = `${i * 0.1}s`;
-        questCard.appendChild(particle);
-        rewards.push(particle);
-    }
-    
-    // Create Coins particles if applicable
-    if (coinsReward) {
-        for (let i = 0; i < 5; i++) {
-            const particle = document.createElement('div');
-            particle.className = 'reward-particle coins-particle';
-            particle.textContent = `+${Math.floor(coinsReward / 5)} Coins`;
-            particle.style.left = `${Math.random() * 100}%`;
-            particle.style.animationDelay = `${i * 0.15}s`;
-            questCard.appendChild(particle);
-            rewards.push(particle);
-        }
-    }
-    
-    // Add celebration effect
-    const celebration = document.createElement('div');
-    celebration.className = 'celebration-overlay';
-    celebration.innerHTML = `
-        <div class="celebration-content">
-            <div class="celebration-icon">🎉</div>
-            <div class="celebration-text">Quest Completed!</div>
-            <div class="celebration-rewards">
-                <div class="celebration-reward-item">⭐ +${xpReward} XP</div>
-                ${coinsReward ? `<div class="celebration-reward-item">🪙 +${coinsReward} Coins</div>` : ''}
-            </div>
-        </div>
-    `;
-    questCard.appendChild(celebration);
-    
-    // Remove particles after animation
-    setTimeout(() => {
-        rewards.forEach(p => p.remove());
-        celebration.remove();
-    }, 2000);
-}
-/**
- * Format quest type for display
- */
-export function formatQuestType(type) {
-    const typeMap = {
-        'play_games': '🎮 Play Games',
-        'score': '🎯 Score',
-        'total_xp': '⭐ Total XP',
-        'daily': '📅 Daily',
-        'streak': '🔥 Streak',
-        'play_time': '⏱️ Play Time'
-    };
-    return typeMap[type] || type;
-}
-
-/**
- * Handle quest reward claim with animation
+ * Handle quest reward claim
  */
 async function handleClaimReward(questId, userId) {
     const btn = document.querySelector(`[data-quest-id="${questId}"]`);
@@ -110,7 +36,7 @@ async function handleClaimReward(questId, userId) {
         // Disable button
         btn.disabled = true;
         btn.classList.add('claiming');
-        btn.innerHTML = '<span class="spinner"></span><span>Claiming...</span>';
+        btn.innerHTML = '<span>Claiming...</span>';
 
         // Import claimQuestReward from api.js
         const { claimQuestReward } = await import('./api.js');
@@ -118,13 +44,8 @@ async function handleClaimReward(questId, userId) {
 
 
 
-        // Success animation
         btn.classList.remove('claiming');
-        btn.classList.add('claimed-success');
-        btn.innerHTML = '<span class="checkmark">✓</span><span>Claimed!</span>';
-
-        // Create reward animation
-        createRewardAnimation(questCard, result.xp_reward, result.reward_coins);
+        btn.innerHTML = '<span>Claimed!</span>';
 
         // Update user XP in header and AuthManager
         if (AuthManager) {
@@ -144,7 +65,7 @@ async function handleClaimReward(questId, userId) {
             }
         }
 
-        // Check for level up and show animation
+        // Check for level up and show the level-up modal
         if (result.level_up && result.level_info) {
 
             
@@ -155,25 +76,22 @@ async function handleClaimReward(questId, userId) {
                 title: result.level_info.title,
                 badge: result.level_info.badge,
                 coins_awarded: result.level_up_coins || 0,
-                is_milestone: result.level_info.is_milestone || false
+                is_milestone: result.level_info.is_milestone || false,
+                description: result.level_info.description
             };
             
             // Show level up modal directly (compatible with how games show it)
             showLevelUpModal(levelUpData);
         }
 
-        // Wait for animation to complete, then reload quests
-        setTimeout(async () => {
-            await reloadQuests(userId);
-            // Update quest badge in navigation
-            checkUnclaimedQuests();
-        }, 2000);
+        await reloadQuests(userId);
+        checkUnclaimedQuests();
 
     } catch (error) {
         console.error('Error claiming reward:', error);
         btn.disabled = false;
         btn.classList.remove('claiming');
-        btn.innerHTML = '<span class="claim-btn-icon">❌</span><span class="claim-btn-text">Failed - Try Again</span>';
+        btn.textContent = 'Failed, try again';
 
         // Show error message
         const errorMsg = document.createElement('div');
@@ -183,7 +101,7 @@ async function handleClaimReward(questId, userId) {
 
         setTimeout(() => {
             errorMsg.remove();
-            btn.innerHTML = '<span class="claim-btn-icon">🎁</span><span class="claim-btn-text">CLAIM REWARD</span>';
+            btn.textContent = 'Claim reward';
         }, 3000);
     }
 }
@@ -246,67 +164,27 @@ function setupQuestFilters(quests) {
 
 }
 
-function showCardWithAnimation(card) {
-    return new Promise(resolve => {
-        requestAnimationFrame(() => {
-            card.style.display = 'block';
-            requestAnimationFrame(() => {
-                card.classList.add('fade-in');
-                resolve();
-            });
-        });
-    });
-}
+function applyFilter(filter, questsList) {
+    const questCards = Array.from(questsList.querySelectorAll('.quest-card'));
+    questsList.querySelector('.quests-empty-message')?.remove();
 
-const EMPTY_FILTER_ICONS = { games: '🎮', platform: '🏆', ready: '🎁', claimed: '✅' };
-const EMPTY_FILTER_TEXTS = { games: 'No game quests available', platform: 'No platform quests available', ready: 'No rewards to claim', claimed: 'No claimed quests yet' };
-
-async function applyFilter(filter, questsList) {
-    const questCards = questsList.querySelectorAll('.quest-card');
-
-    // Remove empty message if exists
-    const emptyMessage = questsList.querySelector('.quests-empty-message');
-    if (emptyMessage) emptyMessage.remove();
-
-    // Hide all cards immediately
+    const shownGames = new Set();
     questCards.forEach(card => {
-        card.style.display = 'none';
-        card.classList.remove('fade-in');
+        const shown = matchesFilter(filter, { status: card.dataset.questStatus, gameId: card.dataset.gameId });
+        card.style.display = shown ? 'block' : 'none';
+        if (shown) shownGames.add(card.dataset.gameId);
     });
 
-    // Filter and show cards
-    const cardsToShow = Array.from(questCards).filter(card => {
-        const status = card.dataset.questStatus;
-        const gameId = card.dataset.gameId;
-        
-        // Claimed quests appear ONLY in claimed filter
-        if (status === 'claimed') {
-            return filter === 'claimed';
-        }
-        
-        // Other filters
-        if (filter === 'games') return gameId && gameId !== 'null' && gameId !== '' && gameId !== 'undefined';
-        if (filter === 'platform') return !gameId || gameId === 'null' || gameId === '' || gameId === 'undefined';
-        if (filter === 'ready') return status === 'ready';
-        if (filter === 'claimed') return status === 'claimed';
-        
-        return false;
+    // Game headings: only under "games", and only over games with a card left
+    questsList.querySelectorAll('.quest-group-title').forEach(heading => {
+        heading.hidden = filter !== 'games' || !shownGames.has(heading.dataset.gameId);
     });
 
-    // Show cards with staggered animation
-    await Promise.all(cardsToShow.map(card => showCardWithAnimation(card)));
-
-    // Show empty message if no quests match filter
-    if (cardsToShow.length === 0) {
+    if (shownGames.size === 0) {
         const emptyMsg = document.createElement('div');
         emptyMsg.className = 'quests-empty-message';
-
-        const emptyIcon = EMPTY_FILTER_ICONS[filter] || '🎯';
-        const emptyText = EMPTY_FILTER_TEXTS[filter] || 'No quests available';
-
         emptyMsg.innerHTML = `
-            <div class="empty-icon">${emptyIcon}</div>
-            <div class="empty-text">${emptyText}</div>
+            <div class="empty-text">${emptyFilterText(filter)}</div>
             <div class="empty-subtext">Keep playing to unlock new quests!</div>
         `;
         questsList.appendChild(emptyMsg);
@@ -350,21 +228,21 @@ export class QuestRenderer {
 
     renderLoginRequired() {
         this.appContainer.innerHTML = `
-            <div class="about text-center">
-                <h2>🔒 Login Required</h2>
-                <p>You need to be logged in to view quests.</p>
-                <button class="play-game-btn" onclick="window.location.hash = '/'">Go to Games</button>
+            <div class="lx-message">
+                <h1 class="lx-message-title">Login required</h1>
+                <p class="lx-message-text">You need to be logged in to view quests.</p>
+                <a class="lx-message-btn" href="#/">Go to games</a>
             </div>
         `;
     }
 
     renderAnonymousWarning() {
         this.appContainer.innerHTML = `
-            <div class="about text-center">
-                <h2>⚠️ Quests Not Available</h2>
-                <p>Quests are only available for registered users, not for anonymous players.</p>
-                <p>Please login with Steem Keychain to access quests and earn rewards!</p>
-                <button class="play-game-btn" onclick="window.location.href = '/auth.html'">Login with Keychain</button>
+            <div class="lx-message">
+                <h1 class="lx-message-title">Quests not available</h1>
+                <p class="lx-message-text">Quests are only available for registered users, not for anonymous players.
+                    Log in with Steem Keychain to access quests and earn rewards.</p>
+                <a class="lx-message-btn lx-message-btn--primary" href="/auth.html">Log in with Keychain</a>
             </div>
         `;
     }
@@ -391,9 +269,8 @@ export class QuestRenderer {
 
         try {
             const { fetchUserQuests } = await import('./api.js');
-            const quests = await fetchUserQuests(this.user.user_id);
-
-
+            const [quests, titles] = await Promise.all([fetchUserQuests(this.user.user_id), loadGameTitles()]);
+            gameTitles = titles;
 
             const statistics = new QuestStatistics(quests);
             statistics.render();
@@ -467,37 +344,13 @@ export class QuestRenderer {
  * Quest Statistics - Calculates and displays quest statistics
  */
 
-function animateCount(el, target, duration = 600) {
-    if (!el) return null;
-    let value = 0;
-    el.textContent = String(0);
-    const steps = Math.max(6, Math.floor(duration / 30));
-    const increment = Math.max(1, Math.ceil(target / steps));
-    const iv = setInterval(() => {
-        value += increment;
-        if (value >= target) {
-            el.textContent = String(target);
-            clearInterval(iv);
-        } else {
-            el.textContent = String(value);
-        }
-    }, 30);
-    return iv;
-}
-
-function clearAnimations(...intervals) {
-    for (const iv of intervals) {
-        if (iv) clearInterval(iv);
-    }
-}
-
 class QuestStatistics {
     constructor(quests) {
         this.quests = quests;
         this.activeCount = 0;
         this.readyToClaimCount = 0;
         this.claimedCount = 0;
-        this.totalXP = 0;
+        this.xpToClaim = xpToClaim(quests);
 
         this.calculate();
     }
@@ -508,7 +361,6 @@ class QuestStatistics {
 
             if (questState.isClaimed()) {
                 this.claimedCount++;
-                this.totalXP += quest.xp_reward || 0;
             } else if (questState.isCompleted()) {
                 this.readyToClaimCount++;
             } else {
@@ -518,75 +370,16 @@ class QuestStatistics {
     }
 
     render() {
-        const elements = {
-            active: document.getElementById('heroActiveCount'),
-            ready: document.getElementById('heroReadyCount'),
-            claimed: document.getElementById('heroClaimedCount'),
-            totalXP: document.getElementById('heroTotalXP')
+        const values = {
+            heroActiveCount: this.activeCount,
+            heroReadyCount: this.readyToClaimCount,
+            heroClaimedCount: this.claimedCount,
+            heroXpToClaim: this.xpToClaim
         };
-
-        const anims = {
-            active: animateCount(elements.active, this.activeCount),
-            ready: animateCount(elements.ready, this.readyToClaimCount),
-            claimed: animateCount(elements.claimed, this.claimedCount)
-        };
-
-        this._computeTotalXPAsync(elements, anims);
-    }
-
-    async _computeTotalXPAsync(elements, anims) {
-        let animInterval = null;
-        try {
-            animInterval = this._startXPPlaceholderAnim(elements.totalXP);
-            const questXP = await this._fetchQuestXP();
-
-            if (questXP !== null) {
-                clearAnimations(animInterval, anims.active, anims.ready, anims.claimed);
-                animInterval = null;
-                this._setFinalValues(elements, questXP);
-                return;
-            }
-        } catch (e) {
-            console.error('Error computing total quest XP from sessions:', e);
-        } finally {
-            clearAnimations(animInterval, anims.active, anims.ready, anims.claimed);
+        for (const [id, value] of Object.entries(values)) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = Math.floor(value).toLocaleString('en-US');
         }
-
-        // Fallback: previous behaviour (sum of claimed quest xp)
-        if (elements.totalXP) {
-            elements.totalXP.textContent = Math.floor(Number.parseFloat(this.totalXP.toFixed(2)));
-        }
-    }
-
-    _startXPPlaceholderAnim(heroTotalXPEl) {
-        if (!heroTotalXPEl) return null;
-        let display = 0;
-        const placeholderTarget = Math.max(0, Math.floor(this.totalXP));
-        heroTotalXPEl.textContent = String(display);
-        return setInterval(() => {
-            display += Math.max(1, Math.ceil(placeholderTarget / 20));
-            if (display >= placeholderTarget) display = placeholderTarget;
-            heroTotalXPEl.textContent = String(display);
-        }, 30);
-    }
-
-    async _fetchQuestXP() {
-        const user = AuthManager.getUser();
-        if (!user?.user_id || user.total_xp_earned === undefined) return null;
-
-        const { getUserSessions } = await import('./api.js');
-        const all = await getUserSessions(user.user_id).catch(() => ({ sessions: [] }));
-        const sessions = all?.sessions ?? [];
-        const totalSessionXP = sessions.reduce((sum, s) => sum + (Number.parseFloat(s.xp_earned) || 0), 0);
-
-        return Math.max(0, (Number.parseFloat(user.total_xp_earned) || 0) - totalSessionXP);
-    }
-
-    _setFinalValues(elements, questXP) {
-        if (elements.active) elements.active.textContent = String(this.activeCount);
-        if (elements.ready) elements.ready.textContent = String(this.readyToClaimCount);
-        if (elements.claimed) elements.claimed.textContent = String(this.claimedCount);
-        if (elements.totalXP) elements.totalXP.textContent = String(Math.floor(questXP));
     }
 }
 /**
@@ -631,17 +424,15 @@ class QuestList {
     }
 
     sortQuests(quests) {
-        // Sort by game_id (if exists), then quest_type, then target_value
+        // Grouped by game (by title), platform quests last; then quest_type, then target_value
         return quests.sort((a, b) => {
             const gameIdA = a.config?.game_id || '';
             const gameIdB = b.config?.game_id || '';
-            
-            // Compare game_id first (game quests grouped together)
+
             if (gameIdA !== gameIdB) {
-                // Platform quests (no game_id) come after game quests
                 if (!gameIdA) return 1;
                 if (!gameIdB) return -1;
-                return gameIdA.localeCompare(gameIdB);
+                return gameTitle(gameIdA, gameTitles).localeCompare(gameTitle(gameIdB, gameTitles));
             }
             
             // If same game_id (or both platform), compare quest types
@@ -667,12 +458,27 @@ class QuestList {
             return;
         }
 
+        let previousGame = null;
         this.quests.forEach(quest => {
+            const gameId = quest.config?.game_id ?? '';
+            if (hasGame(gameId) && gameId !== previousGame) {
+                this.questsList.appendChild(this.renderGroupTitle(gameId));
+            }
+            previousGame = gameId;
             const questCard = new QuestCard(quest, this.userId);
             this.questsList.appendChild(questCard.render());
         });
 
         this.attachClaimHandlers();
+    }
+
+    renderGroupTitle(gameId) {
+        const heading = document.createElement('h2');
+        heading.className = 'quest-group-title';
+        heading.dataset.gameId = gameId;
+        heading.textContent = gameTitle(gameId, gameTitles);
+        heading.hidden = true;
+        return heading;
     }
 
     renderEmpty() {
@@ -732,28 +538,18 @@ class QuestCard {
 
     renderStatusBadge() {
         if (this.state.isClaimed()) {
-            return '<span class="quest-claimed-badge">✓ Claimed</span>';
+            return '<span class="quest-claimed-badge">Claimed</span>';
         }
         if (this.state.isCompleted()) {
-            return '<span class="quest-ready-badge">🎁 Ready to Claim!</span>';
+            return '<span class="quest-ready-badge">Ready</span>';
         }
         return '';
     }
 
     renderQuestInfo() {
         const config = this.quest.config || {};
-
-        // Check if quest has daily reset configured
-        const dailyBadge = (config.reset_period === 'daily' || config.reset_on_complete)
-            ? '<span class="quest-daily-badge">🔄 Daily</span>'
-            : '';
-
-        return `
-            <div class="quest-info">
-                <span class="quest-type">${formatQuestType(this.quest.quest_type)}</span>
-                ${dailyBadge}
-            </div>
-        `;
+        const daily = config.reset_period === 'daily' || config.reset_on_complete;
+        return daily ? '<div class="quest-info"><span class="quest-daily-badge">Daily</span></div>' : '';
     }
 
     renderProgress() {
@@ -764,7 +560,7 @@ class QuestCard {
         return `
             <div class="quest-progress">
                 <div class="progress-info">
-                    <span>Progress: ${current} / ${target}</span>
+                    <span>${progressText(current, target)}</span>
                     <span>${percent.toFixed(0)}%</span>
                 </div>
                 <div class="progress-bar">
@@ -775,22 +571,7 @@ class QuestCard {
     }
 
     renderRewards() {
-        const coinsReward = this.quest.reward_coins && this.quest.reward_coins > 0
-            ? `<div class="reward-item">
-                <span class="reward-icon">🪙</span>
-                <span class="reward-value">${this.quest.reward_coins} Coins</span>
-            </div>`
-            : '';
-
-        return `
-            <div class="quest-rewards">
-                <div class="reward-item">
-                    <span class="reward-icon">⭐</span>
-                    <span class="reward-value">${this.quest.xp_reward} XP</span>
-                </div>
-                ${coinsReward}
-            </div>
-        `;
+        return `<div class="quest-rewards">${questPrizeChips(this.quest.xp_reward, this.quest.reward_coins)}</div>`;
     }
 
     renderClaimButton() {
@@ -800,10 +581,7 @@ class QuestCard {
 
         if (this.state.isCompleted()) {
             return `
-                <button class="claim-btn" data-quest-id="${this.quest.quest_id}">
-                    <span class="claim-btn-icon">🎁</span>
-                    <span class="claim-btn-text">CLAIM REWARD</span>
-                </button>
+                <button class="claim-btn" data-quest-id="${this.quest.quest_id}">Claim reward</button>
             `;
         }
 
@@ -824,7 +602,7 @@ class QuestCard {
 }
 
 // Listen for game session end events to refresh quest progress
-globalThis.addEventListener('gameSessionEnded', async (event) => {
+globalThis.addEventListener('gameSessionEnded', async () => {
 
     
     // Only refresh if we're on the quests page

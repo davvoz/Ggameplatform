@@ -3,13 +3,19 @@ import { InfiniteScrollManager } from './InfiniteScrollManager.js';
 import { steemAvatarService } from './SteemAvatarService.js';
 import CommunityStatsAPI from './CommunityStatsAPI.js';
 import { CONTINENTS, projectLonLat } from './worldMapData.js';
+import { formatInt, formatCompact, formatStat, formatAverage, formatPlayTime, sourceLabel, formatDayLabel, formatPlayerActivity } from './community/communityFormat.js';
 
 /**
  * CommunityStatsRenderer
  * Renders charts, infographics, and tables for the community stats section.
  * Single Responsibility: Visualization only — data comes from CommunityStatsAPI.
- * OOP, scalable, follows WalletStatsRenderer / LeaderboardRenderer patterns.
+ * OOP, scalable, follows the LeaderboardRenderer pattern.
  */
+
+/** "1 session", "3 sessions". */
+function plural(count, word) {
+    return `${formatInt(count)} ${word}${count === 1 ? '' : 's'}`;
+}
 
 class CommunityStatsRenderer {
     /** @type {HTMLElement|null} */
@@ -17,9 +23,9 @@ class CommunityStatsRenderer {
 
     /** Chart color palette (reusable, extensible) */
     palette = [
-        '#00d9ff', '#ff3d71', '#69f0ae', '#ffc107',
-        '#b388ff', '#ff6e40', '#18ffff', '#eeff41',
-        '#7c4dff', '#ff80ab', '#64ffda', '#ffab40'
+        '#FFB547', '#5BE3A6', '#8FC6FF', '#C9A7FF',
+        '#FF8095', '#7FE0E6', '#F2D37A', '#A3B4FF',
+        '#FF9F6B', '#9BE08A', '#E0A3D8', '#C9CCF5'
     ];
 
     /** Cached data */
@@ -123,7 +129,6 @@ class CommunityStatsRenderer {
             if (this.container) {
                 this.container.innerHTML = `
                     <div class="cs-error">
-                        <span class="cs-error-icon">⚠️</span>
                         <p>Failed to load community stats. Please try again later.</p>
                     </div>`;
             }
@@ -154,7 +159,6 @@ class CommunityStatsRenderer {
 
         // Post-render: animations + event listeners
         requestAnimationFrame(() => {
-            this._initAnimations();
             this._bindEvents();
             this._initScrollSpy();
             this._initTooltips();
@@ -172,12 +176,12 @@ class CommunityStatsRenderer {
      */
     _getSectionAnchors() {
         return [
-            { id: 'cs-sec-overview', icon: '\ud83d\udcca', label: 'Overview' },
-            { id: 'cs-sec-games', icon: '\ud83c\udfae', label: 'Games' },
-            { id: 'cs-sec-world', icon: '\ud83c\udf0d', label: 'World' },
-            { id: 'cs-sec-economy', icon: '\ud83d\udcb0', label: 'Economy' },
-            { id: 'cs-sec-fame', icon: '\ud83c\udfc5', label: 'Fame' },
-            { id: 'cs-sec-leaderboard', icon: '\ud83c\udfc6', label: 'Board' },
+            { id: 'cs-sec-overview', label: 'Overview' },
+            { id: 'cs-sec-games', label: 'Games' },
+            { id: 'cs-sec-world', label: 'World' },
+            { id: 'cs-sec-economy', label: 'Economy' },
+            { id: 'cs-sec-fame', label: 'Hall of fame' },
+            { id: 'cs-sec-leaderboard', label: 'Players' },
         ];
     }
 
@@ -188,10 +192,7 @@ class CommunityStatsRenderer {
     _renderAnchorNav() {
         const anchors = this._getSectionAnchors();
         const items = anchors.map((a, i) =>
-            `<a href="#${a.id}" class="cs-anchor-link${i === 0 ? ' active' : ''}" data-target="${a.id}">
-                <span class="cs-anchor-icon">${a.icon}</span>
-                <span class="cs-anchor-label">${a.label}</span>
-            </a>`
+            `<a href="#${a.id}" class="cs-anchor-link${i === 0 ? ' active' : ''}" data-target="${a.id}">${a.label}</a>`
         ).join('');
 
         return `<nav class="cs-anchor-nav" id="csAnchorNav">${items}</nav>`;
@@ -203,27 +204,26 @@ class CommunityStatsRenderer {
         const p = data.platform;
 
         const engagement = [
-            { icon: '👥', label: 'Registered Users', value: p.total_registered_users, accent: '' },
-            { icon: '🎮', label: 'Total Games', value: p.total_games, accent: '' },
-            { icon: '🕹️', label: 'Total Sessions', value: p.total_sessions, accent: '' },
+            { label: 'Players', value: formatInt(p.total_registered_users), accent: '' },
+            { label: 'Games', value: formatInt(p.total_games), accent: '' },
+            { label: 'Sessions', value: formatInt(p.total_sessions), accent: '' },
         ];
 
         const economy = [
-            { icon: '⭐', label: 'XP Distributed', value: this._fmtNum(p.total_xp_distributed), accent: 'xp' },
-            { icon: '🪙', label: 'Coins Earned', value: this._fmtNum(p.total_coins_earned), accent: 'coins' },
-            { icon: '💸', label: 'Coins Spent', value: this._fmtNum(p.total_coins_spent), accent: 'spent' },
+            { label: 'XP earned', value: formatStat(p.total_xp_distributed), accent: 'xp' },
+            { label: 'Coins earned', value: formatStat(p.total_coins_earned), accent: 'coins' },
+            { label: 'Coins spent', value: formatStat(p.total_coins_spent), accent: 'spent' },
         ];
 
         const renderKpi = (k) => `
-            <div class="cs-kpi-card cs-kpi-card--${k.accent || 'default'} cs-fade-in">
-                <span class="cs-kpi-icon">${k.icon}</span>
-                <span class="cs-kpi-value" data-target="${typeof k.value === 'number' ? k.value : 0}">${k.value}</span>
+            <div class="cs-kpi-card cs-kpi-card--${k.accent || 'default'}">
+                <span class="cs-kpi-value">${k.value}</span>
                 <span class="cs-kpi-label">${k.label}</span>
             </div>`;
 
         return `
         <section class="cs-section cs-section-card cs-hero-section" id="cs-sec-overview">
-            <h3 class="cs-section-title"><span class="cs-icon">📊</span> Platform Overview</h3>
+            <h3 class="cs-section-title">Overview</h3>
             <div class="cs-kpi-groups">
                 <div class="cs-kpi-group">
                     <span class="cs-kpi-group-label">Engagement</span>
@@ -254,7 +254,7 @@ class CommunityStatsRenderer {
             return `
             <section class="cs-section cs-section-card" id="cs-sec-games">
                 <div class="cs-section-head">
-                    <h3 class="cs-section-title"><span class="cs-icon">🎮</span> Game Activity</h3>
+                    <h3 class="cs-section-title">Game activity</h3>
                     ${filter}
                 </div>
                 <div class="cs-empty">No game activity data for this period yet.</div>
@@ -282,17 +282,17 @@ class CommunityStatsRenderer {
         const lastDate = dateLabels.at(-1);
         const rangeText = firstDate === lastDate
             ? this._fmtDateLong(firstDate)
-            : `${this._fmtDateShort(firstDate)} → ${this._fmtDateShort(lastDate)}`;
+            : `${this._fmtDateShort(firstDate)} – ${this._fmtDateShort(lastDate)}`;
         const subtitle = `Last ${windowDays} days`;
 
         return `
         <section class="cs-section cs-section-card" id="cs-sec-games">
             <div class="cs-section-head">
-                <h3 class="cs-section-title"><span class="cs-icon">🎮</span> Game Activity <small>${subtitle}</small></h3>
-                <span class="cs-section-meta">📅 ${rangeText} · ${activeDays} active day${activeDays === 1 ? '' : 's'}</span>
+                <h3 class="cs-section-title">Game activity <small>${subtitle}</small></h3>
+                <span class="cs-section-meta">${rangeText} · ${activeDays} active day${activeDays === 1 ? '' : 's'}</span>
                 ${filter}
             </div>
-            <div class="cs-chart-container cs-fade-in">
+            <div class="cs-chart-container">
                 ${this._renderBarChart(dateLabels, visibleGames, seriesMap, 'sessions_count', 'Sessions')}
             </div>
             <div class="cs-chart-legend" id="csGameLegend">
@@ -328,22 +328,19 @@ class CommunityStatsRenderer {
         const h = this._cache.historical;
         if (!h?.games?.length) return '';
 
-        const rows = h.games.map((g, i) => `
-            <tr class="cs-fade-in" style="animation-delay:${i * 40}ms">
-                <td class="cs-td-game">
-                    <span class="cs-game-dot" style="background:${this._gameColorMap[g.game_title] || this.palette[i % this.palette.length]}"></span>
-                    ${this._escapeHtml(g.game_title)}
-                </td>
-                <td>${g.total_sessions.toLocaleString()}</td>
-                <td>${g.unique_players}</td>
-                <td>${this._fmtNum(g.total_xp)}</td>
-                <td>${g.avg_score.toLocaleString()}</td>
-                <td>${this._fmtDuration(g.total_duration_seconds)}</td>
+        const rows = h.games.map((g) => `
+            <tr>
+                <td class="cs-td-game">${this._escapeHtml(g.game_title)}</td>
+                <td>${formatInt(g.total_sessions)}</td>
+                <td>${formatInt(g.unique_players)}</td>
+                <td>${formatStat(g.total_xp)}</td>
+                <td>${formatAverage(g.avg_score)}</td>
+                <td>${formatPlayTime(g.total_duration_seconds)}</td>
             </tr>
         `).join('');
 
         return `
-        <div class="cs-table-wrapper cs-fade-in">
+        <div class="cs-table-wrapper">
             <table class="cs-table">
                 <thead>
                     <tr>
@@ -351,8 +348,8 @@ class CommunityStatsRenderer {
                         <th>Sessions</th>
                         <th>Players</th>
                         <th>XP</th>
-                        <th>Avg Score</th>
-                        <th>Play Time</th>
+                        <th>Avg score</th>
+                        <th>Play time</th>
                     </tr>
                 </thead>
                 <tbody>${rows}</tbody>
@@ -378,7 +375,7 @@ class CommunityStatsRenderer {
         return `
         <section class="cs-section cs-section-card" id="cs-sec-world">
             <div class="cs-section-head">
-                <h3 class="cs-section-title"><span class="cs-icon">🌍</span> World Activity <small>Where players are</small></h3>
+                <h3 class="cs-section-title">World activity <small>Where players are</small></h3>
                 <div class="cs-seg-filter" id="csGeoFilter" role="tablist" aria-label="World activity period">
                     ${filterBtns}
                 </div>
@@ -386,7 +383,7 @@ class CommunityStatsRenderer {
             <div class="cs-map-wrap" id="csWorldMap">
                 <div class="cs-map-loading"><span class="cs-spinner"></span> Loading world activity…</div>
             </div>
-            <p class="cs-map-privacy">🔒 Locations are approximate (country-level) and privacy-protected — no IP addresses or personal data are stored or shown.</p>
+            <p class="cs-map-privacy">Locations are approximate (country-level) and privacy-protected — no IP addresses or personal data are stored or shown.</p>
         </section>`;
     }
 
@@ -407,7 +404,6 @@ class CommunityStatsRenderer {
         } catch (err) {
             console.error('[CommunityStatsRenderer] Geo load error:', err);
             mapWrap.innerHTML = `<div class="cs-map-empty">
-                <span class="cs-map-empty-icon">🌍</span>
                 <p>World activity is unavailable right now.</p>
             </div>`;
         }
@@ -422,7 +418,6 @@ class CommunityStatsRenderer {
 
         if (!countries.length) {
             return `<div class="cs-map-empty">
-                <span class="cs-map-empty-icon">🌍</span>
                 <p>No location data available for this period yet.</p>
                 <small>Player locations are approximate and privacy-protected.</small>
             </div>`;
@@ -446,8 +441,8 @@ class CommunityStatsRenderer {
             const [x, y] = projectLonLat(c.lng, c.lat, W, H);
             const r = 4 + (c.sessions / maxSessions) * 14;
             const tip = `<strong>${this._escapeHtml(c.country)}</strong>`
-                + `<span class="cs-tip-row">🎮 <b>${this._fmtCompact(c.sessions)}</b> sessions</span>`
-                + `<span class="cs-tip-row">👥 <b>${this._fmtCompact(c.players)}</b> player${c.players === 1 ? '' : 's'}</span>`;
+                + `<span class="cs-tip-row"><b>${this._fmtCompact(c.sessions)}</b> sessions</span>`
+                + `<span class="cs-tip-row"><b>${this._fmtCompact(c.players)}</b> player${c.players === 1 ? '' : 's'}</span>`;
             return `<g class="cs-map-marker" data-cs-tip="${this._attrEscape(tip)}" tabindex="0" style="--delay:${i * 45}ms">
                 <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r * 1.9).toFixed(1)}" class="cs-map-dot-halo"/>
                 <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" class="cs-map-dot-pulse"/>
@@ -466,8 +461,8 @@ class CommunityStatsRenderer {
             <svg viewBox="0 0 ${W} ${H}" class="cs-map-svg" preserveAspectRatio="xMidYMid meet" role="img" aria-label="World activity map">
                 <defs>
                     <radialGradient id="csMapMarkerGrad" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stop-color="#00d9ff"/>
-                        <stop offset="100%" stop-color="#0096b3"/>
+                        <stop offset="0%" stop-color="#FFB547"/>
+                        <stop offset="100%" stop-color="#E89A2C"/>
                     </radialGradient>
                 </defs>
                 <g class="cs-map-graticule">
@@ -553,7 +548,6 @@ class CommunityStatsRenderer {
             .forEach(b => b.addEventListener('click', () => this._handleGamesFilter(b)));
         this.container.querySelectorAll('#csGameLegend .cs-legend-btn')
             .forEach(b => b.addEventListener('click', () => this._handleLegendToggle(b)));
-        this._initAnimations();
     }
 
     // ========================================================================
@@ -563,11 +557,11 @@ class CommunityStatsRenderer {
     _renderEconomySection() {
         return `
         <section class="cs-section cs-section-card" id="cs-sec-economy">
-            <h3 class="cs-section-title"><span class="cs-icon">💰</span> Economy Trends</h3>
+            <h3 class="cs-section-title">Economy</h3>
             <div class="cs-tabs" id="csEconomyTabs">
                 <button class="cs-tab active" data-period="daily">Daily</button>
                 <button class="cs-tab" data-period="weekly">Weekly</button>
-                <button class="cs-tab" data-period="historical">All-Time</button>
+                <button class="cs-tab" data-period="historical">All time</button>
             </div>
             <div id="csEconomyContent">
                 ${this._renderEconomyDailyContent()}
@@ -580,19 +574,19 @@ class CommunityStatsRenderer {
         const d = this._cache.economyDaily;
         if (!d?.data?.length) return '<div class="cs-empty">No economy data yet.</div>';
 
-        const labels = d.data.map(r => r.date.slice(5)); // MM-DD
+        const labels = d.data.map(r => formatDayLabel(r.date));
         const xpVals = d.data.map(r => r.total_xp || 0);
         const coinVals = d.data.map(r => r.coins_earned || 0);
 
         return `
-        <div class="cs-economy-charts cs-fade-in">
+        <div class="cs-economy-charts">
             <div class="cs-economy-chart-box">
-                <h4 class="cs-chart-title">⭐ XP Distributed / Day</h4>
-                ${this._renderLineChart(labels, xpVals, '#00d9ff', 'XP')}
+                <h4 class="cs-chart-title">XP per day</h4>
+                ${this._renderLineChart(labels, xpVals, '#5BE3A6', 'XP')}
             </div>
             <div class="cs-economy-chart-box">
-                <h4 class="cs-chart-title">🪙 Coins Earned / Day</h4>
-                ${this._renderLineChart(labels, coinVals, '#ffc107', 'Coins')}
+                <h4 class="cs-chart-title">Coins earned per day</h4>
+                ${this._renderLineChart(labels, coinVals, '#FFB547', 'Coins')}
             </div>
         </div>
         ${this._renderEconomySummaryCards(d.data)}`;
@@ -602,19 +596,19 @@ class CommunityStatsRenderer {
     _renderEconomyWeeklyContent(data) {
         if (!data?.data?.length) return '<div class="cs-empty">No weekly economy data yet.</div>';
 
-        const labels = data.data.map(r => r.week_start ? r.week_start.slice(5) : r.year_week);
+        const labels = data.data.map(r => r.week_start ? formatDayLabel(r.week_start) : r.year_week);
         const xpVals = data.data.map(r => r.total_xp || 0);
         const coinVals = data.data.map(r => r.coins_earned || 0);
 
         return `
-        <div class="cs-economy-charts cs-fade-in">
+        <div class="cs-economy-charts">
             <div class="cs-economy-chart-box">
-                <h4 class="cs-chart-title">⭐ XP Distributed / Week</h4>
-                ${this._renderLineChart(labels, xpVals, '#00d9ff', 'XP')}
+                <h4 class="cs-chart-title">XP per week</h4>
+                ${this._renderLineChart(labels, xpVals, '#5BE3A6', 'XP')}
             </div>
             <div class="cs-economy-chart-box">
-                <h4 class="cs-chart-title">🪙 Coins Earned / Week</h4>
-                ${this._renderLineChart(labels, coinVals, '#ffc107', 'Coins')}
+                <h4 class="cs-chart-title">Coins earned per week</h4>
+                ${this._renderLineChart(labels, coinVals, '#FFB547', 'Coins')}
             </div>
         </div>`;
     }
@@ -627,30 +621,26 @@ class CommunityStatsRenderer {
         // Pie-chart data: XP per game
         const games = data.games || [];
         return `
-        <div class="cs-historical cs-fade-in">
+        <div class="cs-historical">
             <div class="cs-historical-totals">
                 <div class="cs-hist-card">
-                    <span class="cs-hist-icon">⭐</span>
-                    <span class="cs-hist-val">${this._fmtNum(p.total_xp_distributed)}</span>
-                    <span class="cs-hist-lbl">Total XP</span>
+                    <span class="cs-hist-val">${formatStat(p.total_xp_distributed)}</span>
+                    <span class="cs-hist-lbl">XP earned</span>
                 </div>
                 <div class="cs-hist-card">
-                    <span class="cs-hist-icon">🪙</span>
-                    <span class="cs-hist-val">${this._fmtNum(p.total_coins_earned)}</span>
-                    <span class="cs-hist-lbl">Coins Earned</span>
+                    <span class="cs-hist-val">${formatStat(p.total_coins_earned)}</span>
+                    <span class="cs-hist-lbl">Coins earned</span>
                 </div>
                 <div class="cs-hist-card">
-                    <span class="cs-hist-icon">💸</span>
-                    <span class="cs-hist-val">${this._fmtNum(p.total_coins_spent)}</span>
-                    <span class="cs-hist-lbl">Coins Spent</span>
+                    <span class="cs-hist-val">${formatStat(p.total_coins_spent)}</span>
+                    <span class="cs-hist-lbl">Coins spent</span>
                 </div>
                 <div class="cs-hist-card">
-                    <span class="cs-hist-icon">🕹️</span>
-                    <span class="cs-hist-val">${p.total_sessions.toLocaleString()}</span>
+                    <span class="cs-hist-val">${formatInt(p.total_sessions)}</span>
                     <span class="cs-hist-lbl">Sessions</span>
                 </div>
             </div>
-            <h4 class="cs-chart-title">XP Distribution by Game</h4>
+            <h4 class="cs-chart-title">XP by game</h4>
             <div class="cs-pie-container">
                 ${this._renderPieChart(games.map(g => ({ label: g.game_title, value: g.total_xp })))}
             </div>
@@ -667,22 +657,22 @@ class CommunityStatsRenderer {
             : 0;
 
         return `
-        <div class="cs-summary-row cs-fade-in">
+        <div class="cs-summary-row">
             <div class="cs-summary-card">
-                <span class="cs-sum-val">${this._fmtNum(totalXP)}</span>
-                <span class="cs-sum-lbl">XP (30d)</span>
+                <span class="cs-sum-val">${formatStat(totalXP)}</span>
+                <span class="cs-sum-lbl">XP, 30 days</span>
             </div>
             <div class="cs-summary-card">
-                <span class="cs-sum-val">${this._fmtNum(totalCoins)}</span>
-                <span class="cs-sum-lbl">Coins (30d)</span>
+                <span class="cs-sum-val">${formatStat(totalCoins)}</span>
+                <span class="cs-sum-lbl">Coins, 30 days</span>
             </div>
             <div class="cs-summary-card">
-                <span class="cs-sum-val">${totalSessions.toLocaleString()}</span>
-                <span class="cs-sum-lbl">Sessions (30d)</span>
+                <span class="cs-sum-val">${formatInt(totalSessions)}</span>
+                <span class="cs-sum-lbl">Sessions, 30 days</span>
             </div>
             <div class="cs-summary-card">
-                <span class="cs-sum-val">${avgPlayers}</span>
-                <span class="cs-sum-lbl">Avg Players/Day</span>
+                <span class="cs-sum-val">${formatInt(avgPlayers)}</span>
+                <span class="cs-sum-lbl">Players per day</span>
             </div>
         </div>`;
     }
@@ -697,19 +687,19 @@ class CommunityStatsRenderer {
         if (!d?.success) return '';
 
         const periods = [
-            { key: 'daily', label: 'Today', icon: '📅' },
-            { key: 'weekly', label: 'This Week', icon: '📆' },
-            { key: 'alltime', label: 'All Time', icon: '♾️' },
+            { key: 'daily', label: 'Today' },
+            { key: 'weekly', label: 'This week' },
+            { key: 'alltime', label: 'All time' },
         ];
 
         const tabs = periods.map(p =>
             `<button class="cs-tab cs-achiever-tab${p.key === this.achieverPeriod ? ' active' : ''}"
-                     data-period="${p.key}">${p.icon} ${p.label}</button>`
+                     data-period="${p.key}">${p.label}</button>`
         ).join('');
 
         return `
-        <section class="cs-section cs-section-card cs-hall-of-fame cs-fade-in" id="cs-sec-fame">
-            <h3 class="cs-section-title"><span class="cs-icon">🏅</span> Hall of Fame</h3>
+        <section class="cs-section cs-section-card cs-hall-of-fame" id="cs-sec-fame">
+            <h3 class="cs-section-title">Hall of fame</h3>
             <div class="cs-tabs" id="csAchieverTabs">${tabs}</div>
             <div id="csAchieverContent">
                 ${this._renderAchieverPeriodContent(this.achieverPeriod)}
@@ -730,11 +720,11 @@ class CommunityStatsRenderer {
         const coinsChamp = d[coinsKey];
 
         if (!xpChamp && !coinsChamp) {
-            return `<div class="cs-empty cs-fade-in">No champions yet for this period.</div>`;
+            return `<div class="cs-empty">No champions yet for this period.</div>`;
         }
 
         return `
-        <div class="cs-achiever-grid cs-fade-in">
+        <div class="cs-achiever-grid">
             ${xpChamp ? this._renderChampionCard(xpChamp, 'xp') : this._renderEmptyCard('xp')}
             ${coinsChamp ? this._renderChampionCard(coinsChamp, 'coins') : this._renderEmptyCard('coins')}
         </div>`;
@@ -748,47 +738,44 @@ class CommunityStatsRenderer {
      */
     _renderChampionCard(champ, metric) {
         const isXp = metric === 'xp';
-        const accent = isXp ? '#69f0ae' : '#ffc107';
-        const icon = isXp ? '⭐' : '🪙';
-        const metricLabel = isXp ? 'XP Earned' : 'Coins Earned';
+        const accent = isXp ? '#5BE3A6' : '#FFB547';
+        const metricLabel = isXp ? 'Most XP' : 'Most coins';
 
         const avatarHTML = this._renderAvatar(champ.steem_username);
 
         // Breakdown mini-bars
         const breakdownMax = Math.max(...champ.breakdown.map(b => b.value), 1);
-        const breakdownRows = champ.breakdown.slice(0, 6).map((b, i) => {
+        const breakdownRows = champ.breakdown.slice(0, 6).map((b) => {
             const pct = Math.max(2, (b.value / breakdownMax) * 100);
-            const label = b.game_title || b.source || '—';
+            const label = b.game_title || sourceLabel(b.source);
             const detail = isXp
-                ? `${b.sessions || 0} sessions · best ${this._fmtNum(b.best_score || 0)}`
-                : `${b.count || 0}×`;
+                ? `${plural(b.sessions || 0, 'session')} · best ${formatStat(b.best_score || 0)}`
+                : `${formatInt(b.count || 0)}×`;
             return `
-            <div class="cs-breakdown-row cs-fade-in" style="animation-delay:${(i + 1) * 80}ms">
+            <div class="cs-breakdown-row">
                 <div class="cs-breakdown-label">${this._escapeHtml(label)}</div>
                 <div class="cs-breakdown-bar-track">
                     <div class="cs-breakdown-bar-fill" style="width:${pct}%;background:${accent}"></div>
                 </div>
-                <div class="cs-breakdown-value">${this._fmtNum(b.value)}</div>
+                <div class="cs-breakdown-value">${formatStat(b.value)}</div>
                 <div class="cs-breakdown-detail">${detail}</div>
             </div>`;
         }).join('');
 
         // Stats pills
         const pills = [
-            { icon: '🎮', val: champ.sessions },
-            { icon: '🕹️', val: `${champ.unique_games} games` },
-            { icon: '⏱️', val: this._fmtDuration(champ.total_duration) },
+            plural(champ.sessions || 0, 'session'),
+            plural(champ.unique_games || 0, 'game'),
+            `${formatPlayTime(champ.total_duration)} played`,
         ];
-        if (champ.login_streak > 0) pills.push({ icon: '🔥', val: champ.login_streak });
+        if (champ.login_streak > 0) pills.push(`${formatInt(champ.login_streak)}-day streak`);
 
-        const pillsHtml = pills.map(p =>
-            `<span class="cs-champ-pill">${p.icon} ${p.val}</span>`
-        ).join('');
+        const pillsHtml = pills.map(p => `<span class="cs-champ-pill">${p}</span>`).join('');
 
         return `
         <div class="cs-champion-card cs-champion-card--${metric}">
             <div class="cs-champion-header">
-                <span class="cs-champion-badge">${icon} ${metricLabel}</span>
+                <span class="cs-champion-badge">${metricLabel}</span>
             </div>
             <div class="cs-champion-identity">
                 <div class="cs-champion-avatar-ring" style="--ring-color:${accent}">
@@ -796,12 +783,10 @@ class CommunityStatsRenderer {
                 </div>
                 <div class="cs-champion-user">
                     <span class="cs-champion-name">${this._escapeHtml(champ.username || 'Unknown')}</span>
-                    <span class="cs-champion-level" style="color:${champ.level_color}">
-                        ${champ.level_badge} Lv.${champ.level} ${champ.level_title}
-                    </span>
+                    <span class="cs-champion-level">Lv ${champ.level} · ${this._escapeHtml(champ.level_title || '')}</span>
                 </div>
                 <div class="cs-champion-metric" style="color:${accent}">
-                    ${this._fmtNum(champ.metric_value)}
+                    ${formatStat(champ.metric_value)}
                 </div>
             </div>
             <div class="cs-champion-pills">${pillsHtml}</div>
@@ -818,13 +803,11 @@ class CommunityStatsRenderer {
      * @private
      */
     _renderEmptyCard(metric) {
-        const isXp = metric === 'xp';
-        const icon = isXp ? '⭐' : '🪙';
-        const label = isXp ? 'XP Champion' : 'Coins Champion';
+        const label = metric === 'xp' ? 'Most XP' : 'Most coins';
         return `
         <div class="cs-champion-card cs-champion-card--empty">
             <div class="cs-champion-header">
-                <span class="cs-champion-badge">${icon} ${label}</span>
+                <span class="cs-champion-badge">${label}</span>
             </div>
             <div class="cs-empty">No data yet</div>
         </div>`;
@@ -839,41 +822,19 @@ class CommunityStatsRenderer {
         if (!d?.data?.length) {
             return `
             <section class="cs-section cs-section-card" id="cs-sec-leaderboard">
-                <h3 class="cs-section-title"><span class="cs-icon">🏆</span> Leaderboard</h3>
+                <h3 class="cs-section-title">Top players</h3>
                 <div class="cs-empty">No ranked users yet.</div>
             </section>`;
         }
 
-        const rows = d.data.map((u, i) => {
-            const rankBadge = u.rank <= 3
-                ? `<span class="cs-rank-medal">${['🥇', '🥈', '🥉'][u.rank - 1]}</span>`
-                : `<span class="cs-rank-num">#${u.rank}</span>`;
-
-            const avatarHTML = this._renderAvatar(u.steem_username);
-
-            return `
-            <tr class="cs-user-row cs-fade-in" style="animation-delay:${i * 30}ms" data-user-id="${u.user_id}">
-                <td class="cs-td-rank">${rankBadge}</td>
-                <td class="cs-td-user">
-                    <div class="cs-user-cell">
-                        ${avatarHTML}
-                        <div class="cs-user-info">
-                            <span class="cs-user-name">${this._escapeHtml(u.username || 'Unknown')}</span>
-                            <span class="cs-user-title" style="color:${u.level_color}">Lv.${u.level} ${u.level_title}</span>
-                        </div>
-                    </div>
-                </td>
-                <td class="cs-td-xp">${this._fmtNum(u.total_xp_earned)}</td>
-                <td class="cs-td-coins">🪙 ${u.coin_balance.toLocaleString()}</td>
-                <td class="cs-td-games">${u.games_played} <small>(${u.unique_games} games)</small></td>
-                <td class="cs-td-streak">${u.login_streak > 0 ? '🔥 ' + u.login_streak : '-'}</td>
-            </tr>`;
-        }).join('');
+        const rows = d.data
+            .map(u => `<tr class="cs-user-row" data-user-id="${this._escapeHtml(u.user_id)}">${this._userRowCells(u)}</tr>`)
+            .join('');
 
         return `
         <section class="cs-section cs-section-card" id="cs-sec-leaderboard">
-            <h3 class="cs-section-title"><span class="cs-icon">🏆</span> Leaderboard <small>${d.total} players</small></h3>
-            <div class="cs-table-wrapper cs-fade-in">
+            <h3 class="cs-section-title">Top players <small>${formatInt(d.total)} players</small></h3>
+            <div class="cs-table-wrapper">
                 <table class="cs-table cs-users-table">
                     <thead>
                         <tr>
@@ -1001,15 +962,14 @@ class CommunityStatsRenderer {
             const x = count > 1 ? (i / (count - 1)) * w : w / 2;
             const y = h - (v / max) * (h - 5);
             return `<circle cx="${x}" cy="${y}" r="1.2" fill="${color}" class="cs-dot">
-                <title>${labels[i]}: ${typeof v === 'number' ? v.toLocaleString() : v} ${label}</title>
+                <title>${labels[i]}: ${formatInt(v)} ${label}</title>
             </circle>`;
         }).join('');
 
         // X-axis labels (show subset)
         const step = Math.max(1, Math.floor(count / 7));
-        const xLabels = labels.filter((_, i) => i % step === 0 || i === count - 1);
-        const xLabelsHtml = xLabels.map((l, i) => {
-            const idx = labels.indexOf(l);
+        const xLabelsHtml = labels.map((l, idx) => {
+            if (idx % step !== 0 && idx !== count - 1) return '';
             const x = count > 1 ? (idx / (count - 1)) * 100 : 50;
             return `<span class="cs-line-label" style="left:${x}%">${l}</span>`;
         }).join('');
@@ -1193,7 +1153,6 @@ class CommunityStatsRenderer {
         const contentEl = this.container.querySelector('#csAchieverContent');
         if (contentEl) {
             contentEl.innerHTML = this._renderAchieverPeriodContent(period);
-            this._initAnimations();
         }
     }
 
@@ -1249,7 +1208,6 @@ class CommunityStatsRenderer {
             }
 
             contentEl.innerHTML = html;
-            this._initAnimations();
         } catch (err) {
             console.error('Error loading economy data for period', period, err);
             contentEl.innerHTML = '<div class="cs-error"><p>Failed to load data.</p></div>';
@@ -1258,7 +1216,6 @@ class CommunityStatsRenderer {
 
     /**
      * Initialize infinite scroll for the users ranked table.
-     * Follows the same pattern as WalletRenderer._initInfiniteScroll.
      * @private
      */
     _initUsersInfiniteScroll() {
@@ -1325,34 +1282,39 @@ class CommunityStatsRenderer {
      * Render a single user row as a DOM element for InfiniteScrollManager.
      * @private
      */
-    _renderUserRowElement(u, index) {
-        const rankBadge = u.rank <= 3
-            ? `<span class="cs-rank-medal">${['🥇', '🥈', '🥉'][u.rank - 1]}</span>`
-            : `<span class="cs-rank-num">#${u.rank}</span>`;
-
-        const avatarHTML = this._renderAvatar(u.steem_username);
-
+    _renderUserRowElement(u) {
         const tr = document.createElement('tr');
-        tr.className = 'cs-user-row cs-fade-in';
-        tr.style.animationDelay = `${(index % 50) * 30}ms`;
+        tr.className = 'cs-user-row';
         tr.dataset.userId = u.user_id;
-        tr.innerHTML = `
-            <td class="cs-td-rank">${rankBadge}</td>
+        tr.innerHTML = this._userRowCells(u);
+        return tr;
+    }
+
+    /**
+     * Cells of one Top players row: rank chip, player, XP, coins, sessions, streak.
+     * The player and XP cells also carry activity and coins, shown only on phones,
+     * where the last three columns do not fit.
+     * @private
+     */
+    _userRowCells(u) {
+        const medal = ['gold', 'silver', 'bronze'][u.rank - 1];
+        const chipClass = medal ? `cs-rank-chip cs-rank-chip--${medal}` : 'cs-rank-chip';
+        return `
+            <td class="cs-td-rank"><span class="${chipClass}">${formatInt(u.rank)}</span></td>
             <td class="cs-td-user">
                 <div class="cs-user-cell">
-                    ${avatarHTML}
+                    ${this._renderAvatar(u.steem_username)}
                     <div class="cs-user-info">
                         <span class="cs-user-name">${this._escapeHtml(u.username || 'Unknown')}</span>
-                        <span class="cs-user-title" style="color:${u.level_color}">Lv.${u.level} ${u.level_title}</span>
+                        <span class="cs-user-title">Lv ${formatInt(u.level)} · ${this._escapeHtml(u.level_title || '')}</span>
+                        <span class="cs-user-activity">${formatPlayerActivity(u.games_played, u.login_streak)}</span>
                     </div>
                 </div>
             </td>
-            <td class="cs-td-xp">${this._fmtNum(u.total_xp_earned)}</td>
-            <td class="cs-td-coins">🪙 ${u.coin_balance.toLocaleString()}</td>
-            <td class="cs-td-games">${u.games_played} <small>(${u.unique_games} games)</small></td>
-            <td class="cs-td-streak">${u.login_streak > 0 ? '🔥 ' + u.login_streak : '-'}</td>
-        `;
-        return tr;
+            <td class="cs-td-xp">${formatStat(u.total_xp_earned)}<small class="cs-td-sub">${formatCompact(u.coin_balance)} coins</small></td>
+            <td class="cs-td-coins">${formatInt(u.coin_balance)}</td>
+            <td class="cs-td-games">${formatInt(u.games_played)} <small>${plural(u.unique_games || 0, 'game')}</small></td>
+            <td class="cs-td-streak">${u.login_streak > 0 ? plural(u.login_streak, 'day') : '—'}</td>`;
     }
 
     // ========================================================================
@@ -1381,19 +1343,12 @@ class CommunityStatsRenderer {
 
     /** Format large numbers. @private */
     _fmtNum(n) {
-        if (typeof n !== 'number') return n;
-        if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-        if (n >= 10_000) return (n / 1_000).toFixed(1) + 'K';
-        return n.toLocaleString();
+        return formatStat(n);
     }
 
     /** Format seconds to human-readable duration. @private */
     _fmtDuration(seconds) {
-        if (!seconds) return '0m';
-        const h = Math.floor(seconds / 3600);
-        const m = Math.floor((seconds % 3600) / 60);
-        if (h > 0) return `${h}h ${m}m`;
-        return `${m}m`;
+        return formatPlayTime(seconds);
     }
 
     /** Escape HTML. @private */
@@ -1445,15 +1400,7 @@ class CommunityStatsRenderer {
      * @private
      */
     _fmtCompact(n) {
-        const num = typeof n === 'number' ? n : Number(n) || 0;
-        const abs = Math.abs(num);
-        if (abs >= 1_000_000) {
-            return (num / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1).replace(/\.0$/, '') + 'M';
-        }
-        if (abs >= 1_000) {
-            return (num / 1_000).toFixed(abs >= 10_000 ? 0 : 1).replace(/\.0$/, '') + 'K';
-        }
-        return num.toLocaleString();
+        return formatCompact(n);
     }
 
     // ========================================================================
@@ -1609,21 +1556,6 @@ class CommunityStatsRenderer {
         }
         // Fallback if service not loaded yet
         return `<span class="cs-user-avatar cs-user-avatar--fallback" style="width:32px;height:32px;">🎮</span>`;
-    }
-
-    /** Init fade-in and count-up animations. @private */
-    _initAnimations() {
-        // IntersectionObserver for fade-in
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('cs-visible');
-                    observer.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.1 });
-
-        this.container?.querySelectorAll('.cs-fade-in').forEach(el => observer.observe(el));
     }
 
     // ========================================================================

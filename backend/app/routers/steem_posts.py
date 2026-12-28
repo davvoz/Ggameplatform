@@ -11,37 +11,28 @@ from app.database import get_db
 from app.repositories import RepositoryFactory
 from app.services import CoinService
 from app.steem_post_service import SteemPostService
-from app.models import User, Leaderboard, Game, GameStatus
+from app.models import User, Game, GameStatus
 from app.telegram_notifier import send_telegram_success
+from app.user_auth import CurrentUserId, require_owner
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import logging
 import os
 import json
 import httpx
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(prefix="/api/steem", tags=["Steem"])
 
 IMRIDD_UPLOAD_URL = "https://imridd.eu.pythonanywhere.com/api/steem/free_upload_image"
+POST_COOLDOWN_HOURS = 48
 
 
 # Pydantic schemas
 class CreatePostRequest(BaseModel):
-    user_id: str
     user_message: Optional[str] = None  # Personal message from user
-    beneficiaries: Optional[List[Dict[str, Any]]] = None
-
-
-class PostPreviewRequest(BaseModel):
-    user_id: str
-    user_message: Optional[str] = None
-
-
-class PostPreviewResponse(BaseModel):
-    title: str
-    body: str
-    tags: List[str]
-    cost_coins: int
-    user_balance: int
-    can_afford: bool
 
 
 class CreatePostResponse(BaseModel):
@@ -79,8 +70,8 @@ class ImageUploadRequest(BaseModel):
 
 
 @router.post("/upload_image")
-async def upload_image(request: ImageUploadRequest):
-    """Proxy image upload to imridd API to avoid CORS issues"""
+async def upload_image(request: ImageUploadRequest, _current_user_id: CurrentUserId):
+    """Proxy image upload to imridd API to avoid CORS issues (signed-in players only)"""
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(
@@ -92,7 +83,8 @@ async def upload_image(request: ImageUploadRequest):
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Image upload timeout")
     except httpx.HTTPStatusError as e:
-        raise HTTPException(status_code=e.response.status_code, detail=f"Upload failed: {e.response.text}")
+        # 502, not the host's own status: its 401 would read as an expired session here
+        raise HTTPException(status_code=502, detail=f"Upload failed: {e.response.text}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
 
@@ -102,7 +94,6 @@ def get_user_statistics(db: Session, user_id: str) -> Dict[str, Any]:
     from app.models import GameSession, CoinTransaction, WeeklyLeaderboard
     from app.level_system import LevelSystem
     from sqlalchemy import func, distinct
-    from datetime import datetime, timezone
     
     user = db.query(User).filter(User.user_id == user_id).first()
     if not user:
@@ -188,75 +179,67 @@ def get_user_statistics(db: Session, user_id: str) -> Dict[str, Any]:
     }
 
 
-@router.post("/preview-post", response_model=PostPreviewResponse)
-async def preview_post(
-    request: PostPreviewRequest,
-    db: DbSession,
-    post_service: SteemPostServiceDep,
-    coin_service: CoinServiceDep,
-):
-    """
-    Generate a preview of the Steem post without publishing
-    
-    Args:
-        request: Preview request with user_id and optional message
-        
-    Returns:
-        Post preview with title, body, tags, and affordability info
-    """
-    try:
-        # Get user statistics
-        stats = get_user_statistics(db, request.user_id)
-        
-        # Get user balance
-        balance_info = coin_service.get_user_balance(request.user_id)
-        user_balance = balance_info['balance']
-        
-        # Validate post request
-        validation = post_service.validate_post_request(
-            user_id=request.user_id,
-            steem_username=stats['steem_username'],
-            user_balance=user_balance
-        )
-        
-        if not validation['success']:
-            # Still generate preview but indicate they can't afford it
-            pass
-        
-        # Generate post content
-        post_content = post_service.generate_post_content(
-            username=stats['username'],
-            level=stats['level'],
-            total_xp=stats['total_xp'],
-            games_played=stats['games_played'],
-            quests_done=stats['quests_done'],
-            games_tried=stats['games_tried'],
-            days_member=stats['days_member'],
-            leaderboard_positions=stats['leaderboard_positions'],
-            user_message=request.user_message
-        )
-        
-        return PostPreviewResponse(
-            title=post_content['title'],
-            body=post_content['body'],
-            tags=post_content['tags'],
-            cost_coins=post_service.POST_COST_COINS,
-            user_balance=user_balance,
-            can_afford=validation['success']
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
+def _get_poster(db: Session, user_id: str) -> User:
+    """The signed-in player who is posting."""
+    user = db.query(User).filter(User.user_id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return user
+
+
+def _cooldown_seconds_left(user: User) -> float:
+    """How long until the player can post again, 0 when they can."""
+    if not user.last_steem_post:
+        return 0
+    last_post_time = datetime.fromisoformat(user.last_steem_post)
+    if last_post_time.tzinfo is None:
+        last_post_time = last_post_time.replace(tzinfo=timezone.utc)
+    elapsed = (datetime.now(timezone.utc) - last_post_time).total_seconds()
+    return max(0, POST_COOLDOWN_HOURS * 3600 - elapsed)
+
+
+def _check_can_post(user: User, coin_service: CoinService, post_service: SteemPostService) -> None:
+    """Raise unless the player has a Steem account, the coins, and no post in the last 48 hours."""
+    seconds_left = _cooldown_seconds_left(user)
+    if seconds_left > 0:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to generate preview: {str(e)}"
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=(
+                f"You can publish a new post in {seconds_left / 3600:.1f} hours. "
+                f"Posts are limited to once every {POST_COOLDOWN_HOURS} hours."
+            )
         )
+    validation = post_service.validate_post_request(
+        user_id=user.user_id,
+        steem_username=user.steem_username,
+        user_balance=coin_service.get_user_balance(user.user_id)['balance']
+    )
+    if not validation['success']:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=validation['message'])
+
+
+async def _referrer_beneficiaries(steem_username: str) -> List[Dict[str, Any]]:
+    """Who invited the player on join.cur8.fun, as a beneficiary; empty when nobody did or the lookup fails."""
+    try:
+        join_api_url = os.getenv("JOIN_CUR8_API_URL", "https://join.cur8.fun")
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            response = await client.get(f"{join_api_url}/api/referral/lookup", params={"steem": steem_username})
+        if response.status_code != 200:
+            return []
+        data = response.json()
+        referrer, percent = data.get("referrer"), data.get("beneficiary_pct")
+        if referrer and percent and percent > 0:
+            # weight is in hundredths of percent (10000 = 100%)
+            return [{"account": referrer, "weight": int(round(percent * 100))}]
+    except Exception as e:
+        logger.warning("Referral lookup failed for %s: %s", steem_username, e)
+    return []
 
 
 @router.post("/create-post", response_model=CreatePostResponse, response_model_exclude_none=False)
 async def create_post(
     request: CreatePostRequest,
+    current_user_id: CurrentUserId,
     db: DbSession,
     post_service: SteemPostServiceDep,
     coin_service: CoinServiceDep,
@@ -265,63 +248,21 @@ async def create_post(
     Create and prepare Steem post data (actual publishing happens via Keychain on frontend)
     
     This endpoint:
-    1. Validates user has enough coins
+    1. Validates that the signed-in player can post (coins, cooldown)
     2. Generates post content
-    3. Deducts coins from user balance
-    4. Returns post data for frontend to publish via Keychain
+    3. Returns post data for frontend to publish via Keychain
     
     Args:
-        request: Create post request with user_id and optional message
+        request: Create post request with the optional message
         
     Returns:
         Post data ready for Keychain broadcasting
     """
     try:
-        # Get user from database
-        user = db.query(User).filter(User.user_id == request.user_id).first()
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        
-        # Check cooldown period (48 hours)
-        if user.last_steem_post:
-            from datetime import datetime, timedelta, timezone
-            last_post_time = datetime.fromisoformat(user.last_steem_post)
-            # Ensure last_post_time is timezone-aware (UTC) for comparison
-            if last_post_time.tzinfo is None:
-                last_post_time = last_post_time.replace(tzinfo=timezone.utc)
-            current_time = datetime.now(timezone.utc)
-            time_diff = current_time - last_post_time
-            cooldown_hours = 48
-            
-            if time_diff.total_seconds() < cooldown_hours * 3600:
-                hours_remaining = cooldown_hours - (time_diff.total_seconds() / 3600)
-                raise HTTPException(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail=f"You can publish a new post in {hours_remaining:.1f} hours. Posts are limited to once every 48 hours."
-                )
-        
+        _check_can_post(_get_poster(db, current_user_id), coin_service, post_service)
+
         # Get user statistics
-        stats = get_user_statistics(db, request.user_id)
-        
-        # Get user balance
-        balance_info = coin_service.get_user_balance(request.user_id)
-        user_balance = balance_info['balance']
-        
-        # Validate post request
-        validation = post_service.validate_post_request(
-            user_id=request.user_id,
-            steem_username=stats['steem_username'],
-            user_balance=user_balance
-        )
-        
-        if not validation['success']:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=validation['message']
-            )
+        stats = get_user_statistics(db, current_user_id)
         
         # Generate post content
         post_content = post_service.generate_post_content(
@@ -336,51 +277,13 @@ async def create_post(
             user_message=request.user_message
         )
         
-        # Generate permlink for Keychain
-        import time, re, random
-        timestamp = int(time.time())
-        random_suffix = ''.join(random.choices('abcdefghijklmnopqrstuvwxyz0123456789', k=6))
-        permlink = re.sub(r'[^a-z0-9\s-]', '', post_content['title'].lower())
-        permlink = re.sub(r'\s+', '-', permlink)
-        permlink = re.sub(r'-+', '-', permlink)
-        permlink = permlink[:100]
-        permlink = f"{permlink}-{random_suffix}"
-
-        # Prepare beneficiaries for Keychain: always micro.cur8 at 5% (weight 500)
-        beneficiaries = [{
-            "account": "micro.cur8",
-            "weight": 500
-        }]
-
-        # Lookup referrer from join.cur8.fun and add as extra beneficiary if present
-        if stats.get('steem_username'):
-            try:
-                join_api_url = os.getenv("JOIN_CUR8_API_URL", "https://join.cur8.fun")
-                async with httpx.AsyncClient(timeout=5.0) as client:
-                    ref_resp = await client.get(
-                        f"{join_api_url}/api/referral/lookup",
-                        params={"steem": stats['steem_username']}
-                    )
-                if ref_resp.status_code == 200:
-                    ref_data = ref_resp.json()
-                    referrer = ref_data.get("referrer")
-                    beneficiary_pct = ref_data.get("beneficiary_pct")
-                    if referrer and beneficiary_pct and beneficiary_pct > 0:
-                        # weight is in hundredths of percent (10000 = 100%)
-                        ref_weight = int(round(beneficiary_pct * 100))
-                        beneficiaries.append({"account": referrer, "weight": ref_weight})
-            except Exception as e:
-                # Non-blocking: if lookup fails, proceed with only micro.cur8
-                import logging
-                logging.getLogger(__name__).warning(f"Referral lookup failed for {stats['steem_username']}: {e}")
-
-        # Beneficiaries must be sorted alphabetically by account name (Steem protocol requirement)
-        beneficiaries.sort(key=lambda b: b["account"])
+        permlink = _generate_permlink(post_content['title'])
+        beneficiaries = _get_beneficiaries(await _referrer_beneficiaries(stats['steem_username']))
 
         # Prepare metadata for post (include useful tracking)
         metadata = post_service.prepare_post_metadata(
             username=stats['username'],
-            user_id=request.user_id,
+            user_id=current_user_id,
             level=stats['level'],
             total_xp=stats['total_xp']
         )
@@ -447,85 +350,29 @@ async def create_post(
         )
 
 
-@router.get("/post-cost")
-async def get_post_cost():
-    """Get the cost in coins to publish a post"""
-    return {
-        "cost_coins": SteemPostService.POST_COST_COINS,
-        "currency": "coins"
-    }
-
-
 @router.get("/post-availability/{user_id}")
-async def get_post_availability(
-    user_id: str,
-    db: DbSession,
-):
-    """
-    Check if user can publish a post (cooldown check)
-    
-    Args:
-        user_id: User identifier
-        
-    Returns:
-        Availability status with cooldown info
-    """
-    try:
-        user = db.query(User).filter(User.user_id == user_id).first()
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        
-        # Check cooldown period (48 hours)
-        can_post = True
-        hours_remaining = 0
-        minutes_remaining = 0
-        seconds_remaining_int = 0
-        next_available_time = None
-        
-        if user.last_steem_post:
-            from datetime import datetime, timedelta, timezone
-            last_post_time = datetime.fromisoformat(user.last_steem_post)
-            # Ensure last_post_time is timezone-aware (UTC) for comparison
-            if last_post_time.tzinfo is None:
-                last_post_time = last_post_time.replace(tzinfo=timezone.utc)
-            current_time = datetime.now(timezone.utc)
-            time_diff = current_time - last_post_time
-            cooldown_hours = 48
-            
-            if time_diff.total_seconds() < cooldown_hours * 3600:
-                can_post = False
-                seconds_remaining = (cooldown_hours * 3600) - time_diff.total_seconds()
-                hours_remaining = int(seconds_remaining // 3600)
-                minutes_remaining = int((seconds_remaining % 3600) // 60)
-                seconds_remaining_int = int(seconds_remaining % 60)
-                next_available_time = (last_post_time + timedelta(hours=cooldown_hours)).isoformat()
-        
-        return {
-            "can_post": can_post,
-            "hours_remaining": hours_remaining,
-            "minutes_remaining": minutes_remaining,
-            "seconds_remaining": seconds_remaining_int,
-            "next_available_time": next_available_time,
-            "cooldown_hours": 48
-        }
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to check availability: {str(e)}"
-        )
+async def get_post_availability(user_id: str, current_user_id: CurrentUserId, db: DbSession):
+    """Whether the signed-in player can post again, else how long is left (their own only)."""
+    require_owner(user_id, current_user_id)
+    seconds_left = _cooldown_seconds_left(_get_poster(db, user_id))
+    minutes, seconds = divmod(int(seconds_left), 60)
+    hours, minutes = divmod(minutes, 60)
+    return {
+        "can_post": seconds_left <= 0,
+        "hours_remaining": hours,
+        "minutes_remaining": minutes,
+        "seconds_remaining": seconds,
+        "next_available_time": (
+            (datetime.now(timezone.utc) + timedelta(seconds=seconds_left)).isoformat() if seconds_left > 0 else None
+        ),
+        "cooldown_hours": POST_COOLDOWN_HOURS
+    }
 
 
 @router.post("/confirm-post")
 async def confirm_post(
     request: dict,
+    current_user_id: CurrentUserId,
     db: DbSession,
     coin_service: CoinServiceDep,
     post_service: SteemPostServiceDep,
@@ -537,34 +384,21 @@ async def confirm_post(
     published to the blockchain via Keychain.
     
     Args:
-        request: Dict with user_id, post_url, and post_title
+        request: Dict with post_url and post_title
         
     Returns:
         Confirmation status
     """
     try:
-        user_id = request.get('user_id')
         post_url = request.get('post_url')
         post_title = request.get('post_title', 'Gaming milestone post')
         publish_method = request.get('publish_method', 'keychain')  # 'keychain' or 'posting_key'
         
-        if not user_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Missing user_id"
-            )
-        
-        # Get user
-        user = db.query(User).filter(User.user_id == user_id).first()
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
+        user = _get_poster(db, current_user_id)
         
         # Deduct coins now that post is confirmed successful
         transaction = coin_service.spend_coins(
-            user_id=user_id,
+            user_id=current_user_id,
             amount=post_service.POST_COST_COINS,
             transaction_type="steem_post_publish",
             source_id=None,
@@ -582,7 +416,6 @@ async def confirm_post(
             )
         
         # Update last post timestamp
-        from datetime import datetime, timezone
         user.last_steem_post = datetime.now(timezone.utc).isoformat()
         db.commit()
         
@@ -595,7 +428,7 @@ async def confirm_post(
                     message=f"User @{user.steem_username} published a new post!",
                     stats={
                         "User": user.steem_username,
-                        "Platform User ID": user_id,
+                        "Platform User ID": current_user_id,
                         "Post URL": post_url,
                         "Post Title": post_title
                     }
@@ -612,7 +445,7 @@ async def confirm_post(
             "success": True,
             "message": "Post confirmed and cooldown timer updated",
             "next_post_available": datetime.fromisoformat(user.last_steem_post),
-            "cooldown_hours": 48
+            "cooldown_hours": POST_COOLDOWN_HOURS
         }
         
     except HTTPException:
@@ -629,6 +462,7 @@ async def confirm_post(
 @router.post("/publish-with-key")
 async def publish_with_key(
     request: dict,
+    current_user_id: CurrentUserId,
     db: DbSession,
     coin_service: CoinServiceDep,
     post_service: SteemPostServiceDep,
@@ -637,67 +471,39 @@ async def publish_with_key(
     Publish post to Steem blockchain using posting key (server-side with beem)
     
     This endpoint:
-    1. Verifies the posting key matches the username
-    2. Publishes the post using beem library
-    3. Deducts coins after successful publication
-    4. Returns the permlink and post URL
+    1. Validates that the signed-in player can post (coins, cooldown)
+    2. Publishes the post on their own Steem account using beem library
+    3. Returns the permlink and post URL (/confirm-post deducts the coins)
     
     Args:
-        request: Dict with username, posting_key, title, body, tags, metadata, user_id
+        request: Dict with posting_key, title, body, tags, metadata
         
     Returns:
         Publication result with permlink and URL
     """
-    username = request.get('username')
     posting_key = request.get('posting_key')
     title = request.get('title')
     body = request.get('body')
     tags = request.get('tags', [])
     metadata = request.get('metadata', {})
     
-    
-    if not all([username, posting_key, title, body]):
+    if not all([posting_key, title, body]):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Missing required fields: username, posting_key, title, body"
+            detail="Missing required fields: posting_key, title, body"
         )
     
-    # Verify posting key
-    # from app.steem_checker import verify_posting_key
-    # verification = verify_posting_key(username, posting_key)
-    
-    # if not verification['success']:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_401_UNAUTHORIZED,
-    #         detail=verification['message']
-    #     )
+    user = _get_poster(db, current_user_id)
+    _check_can_post(user, coin_service, post_service)
+    username = user.steem_username
     
     # Generate permlink
     permlink = _generate_permlink(title)
 
-    # Lookup referrer from join.cur8.fun to add as extra beneficiary
-    extra_beneficiaries = []
-    try:
-        join_api_url = os.getenv("JOIN_CUR8_API_URL", "https://join.cur8.fun")
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            ref_resp = await client.get(
-                f"{join_api_url}/api/referral/lookup",
-                params={"steem": username}
-            )
-        if ref_resp.status_code == 200:
-            ref_data = ref_resp.json()
-            referrer = ref_data.get("referrer")
-            beneficiary_pct = ref_data.get("beneficiary_pct")
-            if referrer and beneficiary_pct and beneficiary_pct > 0:
-                extra_beneficiaries.append({"account": referrer, "weight": int(round(beneficiary_pct * 100))})
-    except Exception as e:
-        logger.warning(f"Referral lookup failed for {username}: {e}")
-
-    # Inject extra beneficiaries into request so _get_beneficiaries can use them
-    request["_extra_beneficiaries"] = extra_beneficiaries
+    beneficiaries = _get_beneficiaries(await _referrer_beneficiaries(username))
 
     # Publish using beem
-    post_url = _publish_to_steem(username, posting_key, title, body, tags, metadata, permlink, request)
+    post_url = _publish_to_steem(username, posting_key, title, body, tags, metadata, permlink, beneficiaries)
     
     # Note: Coins are NOT deducted here - they will be deducted by /confirm-post endpoint
     # This ensures consistency between Keychain and posting key methods
@@ -729,20 +535,13 @@ def _generate_permlink(title: str) -> str:
     return f"{permlink}-{random_suffix}"
 
 
-def _get_beneficiaries(request: dict, extra_beneficiaries: List[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+def _get_beneficiaries(extra_beneficiaries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Get beneficiaries: always micro.cur8 at 5% (weight 500), plus any extras (e.g. referrer)"""
-    beneficiaries = [{"account": "micro.cur8", "weight": 500}]
-    if extra_beneficiaries:
-        beneficiaries.extend(extra_beneficiaries)
+    beneficiaries = [{"account": "micro.cur8", "weight": 500}, *extra_beneficiaries]
     # Steem protocol requires beneficiaries sorted alphabetically
     beneficiaries.sort(key=lambda b: b["account"])
     return beneficiaries
 
-
-import logging
-from dataclasses import dataclass
-
-logger = logging.getLogger(__name__)
 
 # Steem API nodes with fallback support
 STEEM_NODES = [
@@ -960,7 +759,7 @@ def _publish_to_steem(
     tags: List[str],
     metadata: Dict[str, Any],
     permlink: str,
-    request: dict
+    beneficiaries: List[Dict[str, Any]]
 ) -> str:
     """
     Publish post to Steem blockchain using beem with multiple node fallback.
@@ -975,7 +774,7 @@ def _publish_to_steem(
         tags: List of tags
         metadata: Additional metadata
         permlink: Unique post permlink
-        request: Original request dict for beneficiaries
+        beneficiaries: Who shares the reward, sorted by account
         
     Returns:
         Post URL on success
@@ -991,50 +790,10 @@ def _publish_to_steem(
         permlink=permlink,
         tags=tags,
         json_metadata={'tags': tags, **metadata},
-        beneficiaries=_get_beneficiaries(request, request.get("_extra_beneficiaries", []))
+        beneficiaries=beneficiaries
     )
 
     return _steem_publisher.publish(post_data)
-
-
-def _update_user_after_publish(
-    db: Session,
-    username: str,
-    title: str,
-    post_url: str,
-    permlink: str,
-    coin_service: CoinService,
-    post_service: SteemPostService
-) -> None:
-    """Update user data and deduct coins after successful publication"""
-    from datetime import datetime, timezone
-    
-    user = db.query(User).filter(User.steem_username == username).first()
-    if not user:
-        return
-    
-    # Deduct coins now that post is confirmed successful
-    transaction = coin_service.spend_coins(
-        user_id=user.user_id,
-        amount=post_service.POST_COST_COINS,
-        transaction_type="steem_post_publish",
-        source_id=None,
-        description=f"Published post: {title[:50]}...",
-        extra_data={
-            "post_title": title,
-            "post_url": post_url,
-            "permlink": permlink
-        }
-    )
-    
-    if not transaction:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Insufficient balance to complete publication"
-        )
-    
-    user.last_steem_post = datetime.now(timezone.utc).isoformat()
-    db.commit()
 
 
 def _send_publish_notification(username: str, post_url: str, permlink: str) -> None:
@@ -1051,61 +810,3 @@ def _send_publish_notification(username: str, post_url: str, permlink: str) -> N
         )
     except Exception as telegram_error:
         print(f"Failed to send Telegram notification: {telegram_error}")
-
-
-
-@router.post("/refund-post")
-async def refund_post(
-    request: dict,
-    db: DbSession,
-    post_service: SteemPostServiceDep,
-    coin_service: CoinServiceDep,
-):
-    """
-    Refund coins if post publication failed
-    
-    Args:
-        request: Dict with user_id and transaction_id
-        
-    Returns:
-        Refund confirmation
-    """
-    try:
-        user_id = request.get('user_id')
-        transaction_id = request.get('transaction_id')
-        
-        if not user_id or not transaction_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Missing user_id or transaction_id"
-            )
-        
-        # Refund the coins
-        refund_transaction = coin_service.award_coins(
-            user_id=user_id,
-            amount=post_service.POST_COST_COINS,
-            transaction_type="steem_post_refund",
-            source_id=None,
-            description=f"Refund for failed post publication (original tx: {transaction_id})",
-            extra_data={
-                "original_transaction_id": transaction_id,
-                "reason": "Publication failed"
-            }
-        )
-        
-        return {
-            "success": True,
-            "message": "Coins refunded successfully",
-            "refund_transaction_id": refund_transaction['transaction_id'],
-            "refunded_amount": post_service.POST_COST_COINS
-        }
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to refund coins: {str(e)}"
-        )

@@ -4,6 +4,8 @@
  * Single Responsibility: Handles WebSocket connection, message transport, uploads and GIPHY
  */
 
+import { SESSION_REQUIRED } from './community/socketCodes.js';
+
 const CONNECT_TIMEOUT_MS = 10000;
 
 class CommunityAPI {
@@ -183,12 +185,8 @@ class CommunityAPI {
         this.isConnected = true;
         this.reconnectAttempts = 0;
 
-        // Send authentication/join message
-        this._sendRaw({
-            type: 'join',
-            user_id: this.userId,
-            username: this.username
-        });
+        // The server knows who we are from the session cookie
+        this._sendRaw({ type: 'join' });
 
         // Start ping interval
         this._startPing();
@@ -265,6 +263,9 @@ class CommunityAPI {
     _handleClose(event) {
         this.isConnected = false;
         this._stopPing();
+
+        // No login session: retrying cannot help until the user signs in
+        if (event?.code === SESSION_REQUIRED) this.closedByUser = true;
 
         this.onDisconnect(event);
 
@@ -350,8 +351,6 @@ class CommunityAPI {
     sendMessage(text, options = {}) {
         const message = {
             type: 'message',
-            user_id: this.userId,
-            username: this.username,
             text: text.trim(),
             image_url: options.imageUrl || null,
             gif_url: options.gifUrl || null,

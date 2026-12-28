@@ -58,7 +58,7 @@ For any task touching frontend:
 - Use `export default ClassName` for every new module.
 - Wire events inside the class (`_handleXxx` naming convention), clean up listeners on `destroy()`.
 - Never use `var`; prefer `const`, then `let`.
-- For modals: follow the `ConfirmModal.js` pattern (overlay, card, lifecycle: `show/hide/destroy`).
+- For modals: use the shared frame in `frontend/js/shell/dialog.js` (`dialogHtml` + `openDialog`); see `confirmDialog.js` for a minimal example.
 **Fails on:** direct DOM manipulation outside the owning class, undeclared CSS variables, coupling UI to business logic.
 
 ---

@@ -726,6 +726,27 @@ class PrivateMessageRepository(BaseRepository["PrivateMessage"]):
         except SQLAlchemyError as exc:
             raise RuntimeError(f"Error counting unread per peer: {str(exc)}") from exc
 
+    def get_last_message_per_peer(self, user_id: str) -> Dict[str, PrivateMessage]:
+        """Return peer_id -> newest message exchanged with that peer, in one query."""
+        from sqlalchemy import case, func
+        peer = case(
+            (PrivateMessage.sender_id == user_id, PrivateMessage.receiver_id),
+            else_=PrivateMessage.sender_id,
+        )
+        try:
+            newest_ids = (
+                self.db_session.query(func.max(PrivateMessage.id))
+                .filter((PrivateMessage.sender_id == user_id) | (PrivateMessage.receiver_id == user_id))
+                .group_by(peer)
+            )
+            rows = self.db_session.query(PrivateMessage).filter(PrivateMessage.id.in_(newest_ids)).all()
+        except SQLAlchemyError as exc:
+            raise RuntimeError(f"Error fetching last messages: {str(exc)}") from exc
+        return {
+            (row.receiver_id if row.sender_id == user_id else row.sender_id): row
+            for row in rows
+        }
+
     def _trim_conversation(self, user_a: str, user_b: str) -> None:
         """Keep only the latest MAX_MESSAGES_PER_CONVERSATION messages in a conversation."""
         try:

@@ -9,8 +9,11 @@ const STUCK_CLASS = 'is-stuck';
 
 let teardownCurrent = null;
 
+// On wide screens the navbar is a column on the left: it covers no top band
 function getNavbarHeight(navbar) {
-    return navbar ? navbar.getBoundingClientRect().height : 0;
+    if (!navbar) return 0;
+    const box = navbar.getBoundingClientRect();
+    return box.width < globalThis.innerWidth / 2 ? 0 : box.height;
 }
 
 /**

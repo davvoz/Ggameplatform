@@ -13,8 +13,10 @@ import aiofiles
 from typing import Annotated, Dict, List, Optional
 from datetime import datetime, timezone
 from dataclasses import dataclass, asdict
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException
 import logging
+
+from app.user_auth import WS_SESSION_REQUIRED, get_current_user_id, get_socket_user_id
 
 logger = logging.getLogger(__name__)
 
@@ -578,7 +580,9 @@ chat_manager = CommunityChatManager()
 
 @rest_router.post(
     "/upload",
+    dependencies=[Depends(get_current_user_id)],
     responses={
+        401: {"description": "Not logged in"},
         400: {"description": "Invalid file type or file too large"},
         500: {"description": "Failed to save file"},
     },
@@ -641,13 +645,24 @@ async def upload_media(file: Annotated[UploadFile, File()]):
 # WebSocket Endpoint
 # =============================================================================
 
+def _username_of(user_id: str) -> Optional[str]:
+    """The name shown in the chat, None when the user does not exist."""
+    from app.database import get_db_session
+    from app.repositories import UserRepository
+
+    with get_db_session() as db:
+        user = UserRepository(db).get_by_id(user_id)
+        return (user.username or "Anonymous") if user else None
+
+
 @ws_router.websocket("")
 async def community_websocket(websocket: WebSocket):
     """
     WebSocket endpoint for community chat.
+    The user is the owner of the session cookie; without one the socket is closed.
     
     Message Types (Client -> Server):
-    - join: { type: "join", user_id: str, username: str }
+    - join: { type: "join" }
     - message: { type: "message", text: str, image_url?: str, gif_url?: str }
     - history: { type: "history", offset?: int, limit?: int }
     - ping: { type: "ping" }
@@ -674,12 +689,13 @@ async def community_websocket(websocket: WebSocket):
             await websocket.close(code=4001, reason="First message must be join")
             return
         
-        user_id = join_data.get("user_id")
-        username = join_data.get("username", "Anonymous")
+        session_user_id = get_socket_user_id(websocket)
+        username = _username_of(session_user_id) if session_user_id else None
         
-        if not user_id:
-            await websocket.close(code=4002, reason="Missing user_id")
+        if username is None:
+            await websocket.close(code=WS_SESSION_REQUIRED, reason="Login required")
             return
+        user_id = session_user_id
         
         # Connect user
         await chat_manager.connect(websocket, user_id, username)

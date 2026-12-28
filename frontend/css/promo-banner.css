@@ -384,8 +384,13 @@
     height: 16px;
 }
 
+/* The banner adapts to the width of its box on the home (container "promo",
+   set in lounge.css), not to the screen's: beside the desktop sidebar the box
+   is narrower than the screen. On phones the box is the screen minus 16px,
+   hence 884 / 584 / 344 for the old 900 / 600 / 360 screen widths. */
+
 /* ---------- Tablet ---------- */
-@media (max-width: 900px) {
+@container promo (max-width: 884px) {
     .promo-banner {
         --m8-corner: 70px;
 
@@ -428,7 +433,7 @@
 }
 
 /* ---------- Phone: fan + text on top, full-width CTA below ---------- */
-@media (max-width: 600px) {
+@container promo (max-width: 584px) {
     .promo-banner {
         --m8-corner: 54px;
 
@@ -514,7 +519,7 @@
     }
 }
 
-@media (max-width: 360px) {
+@container promo (max-width: 344px) {
     .promo-banner {
         grid-template-columns: 96px 1fr;
     }

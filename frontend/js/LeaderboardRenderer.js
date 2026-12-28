@@ -2,6 +2,9 @@ import { fetchGames,  getGamePreviewUrl } from './api.js';
 import { steemAvatarService } from './SteemAvatarService.js';
 import LeaderboardAPI from './LeaderboardAPI.js';
 import { renderGameCarousel, initGameCarousel } from './GameCarousel.js';
+import AuthManager from './auth.js';
+import { renderRankRow, renderRankList, rewardChips, formatNumber, escapeHtml } from './leaderboard/rankList.js';
+import { formatWeekSpan } from './home/weeklyClock.js';
 
 // Module-level singleton
 let leaderboardRenderer = null;
@@ -11,10 +14,12 @@ let leaderboardRenderer = null;
  * Supports Weekly and All-Time leaderboards with rewards display
  */
 class LeaderboardRenderer {
-    constructor() {
+    /** @param {string|null} [preferredGameId] - game to open on (#/leaderboard/:id), if it is ranked */
+    constructor(preferredGameId = null) {
         this.appContainer = document.getElementById('app');
         this.currentTab = 'weekly'; // 'weekly' or 'alltime' or 'winners'
         this.currentGameId = null; // null = global, string = specific game
+        this.preferredGameId = preferredGameId;
         this.weekInfo = null;
         this.rewards = [];
         this.steemEnabled = false; // Whether current game has STEEM rewards enabled
@@ -49,9 +54,10 @@ class LeaderboardRenderer {
             // Store games for later use
             this.games = games;
             
-            // Set first game as default
+            // The game asked for in the link, otherwise the first one
             if (games.length > 0) {
-                this.currentGameId = games[0].game_id;
+                const preferred = games.find(g => g.game_id === this.preferredGameId);
+                this.currentGameId = (preferred || games[0]).game_id;
             }
             
             const [weekInfo, rewardsData] = await Promise.all([
@@ -110,18 +116,18 @@ class LeaderboardRenderer {
             <div class="leaderboard-page">
                 <!-- Header -->
                 <div class="leaderboard-header">
-                    <h1>🏆 Leaderboards</h1>
-                    <p class="leaderboard-subtitle">Compete for rewards every week!</p>
+                    <h1>Leaderboards</h1>
+                    <p class="leaderboard-subtitle">Compete for prizes every week</p>
                 </div>
 
                 <!-- Week Info & Countdown -->
                 <div class="week-info-card">
                     <div class="week-dates">
-                        <span class="week-label">Current Week:</span>
+                        <span class="week-label">This week</span>
                         <span class="week-range">${this.formatWeekRange()}</span>
                     </div>
                     <div class="week-countdown">
-                        <span class="countdown-label">Ends in:</span>
+                        <span class="countdown-label">Ends in</span>
                         <span id="countdownTimer" class="countdown-value">--</span>
                     </div>
                 </div>
@@ -131,15 +137,9 @@ class LeaderboardRenderer {
                 </div>
                 <!-- Tabs: Weekly / All-Time / Winners -->
                 <div class="leaderboard-tabs">
-                    <button class="tab-btn active" data-tab="weekly" data-action="switch-tab" data-tab-name="weekly">
-                        📅 Weekly
-                    </button>
-                    <button class="tab-btn" data-tab="alltime" data-action="switch-tab" data-tab-name="alltime">
-                        🏅 All-Time
-                    </button>
-                    <button class="tab-btn" data-tab="winners" data-action="switch-tab" data-tab-name="winners">
-                        👑 Winners History
-                    </button>
+                    <button class="tab-btn active" data-tab="weekly" data-action="switch-tab" data-tab-name="weekly">Weekly</button>
+                    <button class="tab-btn" data-tab="alltime" data-action="switch-tab" data-tab-name="alltime">All-time</button>
+                    <button class="tab-btn" data-tab="winners" data-action="switch-tab" data-tab-name="winners">Winners</button>
                 </div>
 
                 <!-- Leaderboard Content -->
@@ -195,9 +195,6 @@ class LeaderboardRenderer {
                 case 'select-game':
                     this.selectGame(target.dataset.gameId);
                     break;
-                case 'navigate-user':
-                    this.navigateToUserProfile(target.dataset.userId);
-                    break;
             }
         };
 
@@ -222,9 +219,7 @@ class LeaderboardRenderer {
      */
     formatWeekRange() {
         if (!this.weekInfo) return '--';
-        const start = new Date(this.weekInfo.week_start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        const end = new Date(this.weekInfo.week_end).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        return `${start} - ${end}`;
+        return formatWeekSpan(this.weekInfo.week_start, this.weekInfo.week_end);
     }
 
     /**
@@ -326,18 +321,12 @@ class LeaderboardRenderer {
     }
 
     /**
-     * Render reward badge HTML for a given reward object
+     * Prize chips of a weekly rank (STEEM only where the game pays it)
      */
-    renderRewardBadgesInline(reward) {
+    renderRankPrize(rank) {
+        const reward = this.getRewardForRank(rank);
         if (!reward) return '';
-        const parts = [];
-        if (this.steemEnabled && reward.steem_reward > 0) {
-            parts.push(`<span class="gdl-reward-steem"><img src="./icons/steem.png" alt="STEEM" class="gdl-reward-icon"> ${reward.steem_reward}</span>`);
-        }
-        if (reward.coin_reward > 0) {
-            parts.push(`<span class="gdl-reward-coin">🪙 ${reward.coin_reward}</span>`);
-        }
-        return parts.length > 0 ? `<div class="gdl-reward-badges">${parts.join('')}</div>` : '';
+        return rewardChips({ coins: reward.coin_reward, steem: this.steemEnabled ? reward.steem_reward : 0 });
     }
 
     /**
@@ -353,15 +342,11 @@ class LeaderboardRenderer {
                 : await LeaderboardAPI.getAllTimeLeaderboard(this.currentGameId, 50);
 
             if (!data.success || !data.leaderboard || data.leaderboard.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <p>No scores yet. Be the first to play!</p>
-                    </div>
-                `;
+                container.innerHTML = this.renderEmptyRanking();
                 return;
             }
 
-            container.innerHTML = this.renderPodiumLeaderboard(data.leaderboard);
+            container.innerHTML = this.renderRanking(data.leaderboard);
 
         } catch (error) {
             console.error('Error loading leaderboard:', error);
@@ -370,211 +355,56 @@ class LeaderboardRenderer {
     }
 
     /**
-     * Render leaderboard with podium (top 3) + list (rest)
+     * No scores yet: invite to play the selected game
      */
-    renderPodiumLeaderboard(entries) {
-        const top3 = entries.slice(0, 3);
-        const rest = entries.slice(3);
-        const hasGames = !this.currentGameId;
-        const showRewards = this.currentTab === 'weekly';
+    renderEmptyRanking() {
+        const game = this.games?.find(g => g.game_id === this.currentGameId);
+        const when = this.currentTab === 'weekly' ? 'this week' : 'yet';
+        const play = game
+            ? `<a class="lx-empty-play" href="#/game/${encodeURIComponent(game.game_id)}">Play ${escapeHtml(game.title)}</a>`
+            : '';
+        return `
+            <div class="empty-state">
+                <p>No scores ${when}. Be the first to play!</p>
+                ${play}
+            </div>
+        `;
+    }
 
-        // Build podium (reorder: 2nd, 1st, 3rd)
-        const podiumOrder = [];
-        if (top3[1]) podiumOrder.push({ ...top3[1], podiumPos: 2 });
-        if (top3[0]) podiumOrder.push({ ...top3[0], podiumPos: 1 });
-        if (top3[2]) podiumOrder.push({ ...top3[2], podiumPos: 3 });
-
-        const podiumHTML = podiumOrder.map(entry => {
-            let medal;
-            if (entry.podiumPos === 1) {
-                medal = '🥇';
-            } else if (entry.podiumPos === 2) {
-                medal = '🥈';
-            } else {
-                medal = '🥉';
-            }
-            const username = entry.username || 'Anonymous';
-            const steemUsername = entry.steem_username || null;
-            const avatarHTML = steemAvatarService.renderAvatarImg(steemUsername, {
-                size: 'medium',
-                cssClass: 'gdl-podium-avatar',
-                width: entry.podiumPos === 1 ? 80 : 64,
-                height: entry.podiumPos === 1 ? 80 : 64
-            });
-            const userId = entry.user_id || '';
-            const score = (entry.score || entry.total_score || 0).toLocaleString();
-            const reward = showRewards ? this.getRewardForRank(entry.rank) : null;
-            const rewardHTML = this.renderRewardBadgesInline(reward);
-            const gamesInfo = hasGames && entry.games_played ? `<div class="gdl-podium-games">${entry.games_played} games</div>` : '';
-
-            return `
-                <div class="gdl-podium-player gdl-podium-${entry.podiumPos}" data-user-id="${userId}" data-action="navigate-user" role="button" tabindex="0">
-                    <div class="gdl-podium-medal">${medal}</div>
-                    <div class="gdl-podium-avatar-wrap">${avatarHTML}</div>
-                    <div class="gdl-podium-name">${username}</div>
-                    <div class="gdl-podium-score">${score}</div>
-                    ${gamesInfo}
-                    ${rewardHTML}
-                    <div class="gdl-podium-bar"></div>
-                </div>
-            `;
-        }).join('');
-
-        // Build rest of list
-        const hasAnyListReward = showRewards && rest.some(e => this.getRewardForRank(e.rank));
-        const restHTML = rest.map(entry => {
-            const username = entry.username || 'Anonymous';
-            const steemUsername = entry.steem_username || null;
-            const avatarHTML = steemAvatarService.renderAvatarImg(steemUsername, {
+    /**
+     * One row of a ranking, highlighted when it is the signed-in player
+     * @param {Object} entry - leaderboard or winners entry
+     * @param {string} details - HTML under the name
+     */
+    renderEntryRow(entry, details) {
+        return renderRankRow({
+            rank: entry.rank,
+            name: entry.username,
+            avatarHTML: steemAvatarService.renderAvatarImg(entry.steem_username || null, {
                 size: 'small',
-                cssClass: 'gdl-list-avatar',
-                width: 40,
-                height: 40
-            });
-            const userId = entry.user_id || '';
-            const score = (entry.score || entry.total_score || 0).toLocaleString();
-            const reward = showRewards ? this.getRewardForRank(entry.rank) : null;
-            const rewardHTML = this.renderRewardBadgesInline(reward);
-            const gamesCell = hasGames ? `<span class="gdl-list-games">${entry.games_played || 0}</span>` : '';
-            const rewardsClass = hasAnyListReward ? 'has-rewards' : '';
-            const gamesClass = hasGames ? 'has-games-col' : '';
-
-            return `
-                <div class="gdl-list-row ${rewardsClass} ${gamesClass} clickable-row" data-user-id="${userId}" data-action="navigate-user" role="button" tabindex="0">
-                    <span class="gdl-list-rank">#${entry.rank}</span>
-                    <div class="gdl-list-player">${avatarHTML}<span class="gdl-list-name">${username}</span></div>
-                    <span class="gdl-list-score">${score}</span>
-                    ${gamesCell}
-                    ${hasAnyListReward ? `<div class="gdl-list-reward">${rewardHTML}</div>` : ''}
-                </div>
-            `;
-        }).join('');
-
-        return `
-            <div class="gdl-section gdl-section--page">
-                <div class="gdl-podium">${podiumHTML}</div>
-                ${rest.length > 0 ? `<div class="gdl-list">${restHTML}</div>` : ''}
-            </div>
-        `;
-    }
-
-    /**
-     * Render leaderboard table
-     */
-    renderLeaderboardTable(entries) {
-        const hasGames = !this.currentGameId;
-        // If rendering winners history, detect by entry shape (has steem_reward, coin_reward, reward_sent)
-        const isWinnersHistory = entries.length > 0 && entries[0].hasOwnProperty('steem_reward') && entries[0].hasOwnProperty('coin_reward');
-        // Only show rewards column in winners history, not weekly tab
-        const showRewards = isWinnersHistory;
-        const headerClass = `${hasGames ? 'has-games' : ''} ${showRewards ? '' : 'no-rewards'}`.trim();
-        
-        return `
-            <div class="leaderboard-table">
-                <div class="table-header ${headerClass}">
-                    <div class="col-rank">Rank</div>
-                    <div class="col-player">Player</div>
-                    ${this.currentGameId ? '<div class="col-score">Score</div>' : '<div class="col-score">Total Score</div>'}
-                    ${hasGames ? '<div class="col-games">Games Played</div>' : ''}
-                    ${showRewards ? '<div class="col-rewards">Rewards</div>' : ''}
-                </div>
-                <div class="table-body">
-                    ${entries.map(entry => this.renderLeaderboardRow(entry, hasGames, showRewards)).join('')}
-                </div>
-            </div>
-        `;
-    }
-
-    /**
-     * Build the player cell HTML with avatar and username.
-     * @param {Object} entry - Leaderboard entry data
-     * @returns {string} HTML for the player cell content
-     */
-    buildPlayerCellHTML(entry) {
-        const username = entry.username || 'Anonymous';
-        const steemUsername = entry.steem_username || null;
-        const avatarHTML = steemAvatarService.renderAvatarImg(steemUsername, {
-            size: 'small',
-            cssClass: 'leaderboard-avatar',
-            width: 40,
-            height: 40
+                cssClass: 'lx-rank-img',
+                width: 36,
+                height: 36
+            }),
+            score: entry.score ?? entry.total_score,
+            userId: entry.user_id || '',
+            isMe: Boolean(entry.user_id) && entry.user_id === AuthManager.getUser()?.user_id,
+            details
         });
-
-        return `<div class="player-cell">${avatarHTML}<span class="player-name-text">${username}</span></div>`;
     }
 
     /**
-     * Navigate to a user's public profile page.
-     * @param {string} userId - The user ID to navigate to
+     * Weekly or all-time ranking: games played (all games view) and weekly prizes under each name
      */
-    navigateToUserProfile(userId) {
-        if (!userId) {
-            return;
-        }
-        globalThis.location.hash = `#/user/${userId}`;
-    }
-
-    /**
-     * Render single leaderboard row
-     */
-    renderLeaderboardRow(entry, hasGames = false, showRewards = true) {
-        const rankClass = entry.rank <= 3 ? `top-${entry.rank}` : '';
-        const rowClass = `${rankClass} ${hasGames ? 'has-games' : ''} ${showRewards ? '' : 'no-rewards'}`.trim();
-        const userId = entry.user_id || '';
-        const playerCellHTML = this.buildPlayerCellHTML(entry);
-
-        // If entry is from winners history, show actual sent rewards
-        let rewardContent = '';
-        if (showRewards && entry.hasOwnProperty('steem_reward') && entry.hasOwnProperty('coin_reward')) {
-            rewardContent = this.generateRewardContent(entry, rewardContent);
-        } else if (showRewards) {
-            // Default: use config rewards for weekly tab
-            rewardContent = this.getRewardContent(entry, rewardContent);
-        }
-
-        const gamesColumn = hasGames ? `<div class="col-games">${entry.games_played || 0}</div>` : '';
-        const rewardsBadge = rewardContent ? `<div class="inline-reward-badge">${rewardContent}</div>` : '';
-        const rewardsColumn = showRewards ? `<div class="col-rewards">${rewardsBadge}</div>` : '';
-
-        return `
-            <div class="table-row ${rowClass} clickable-row" data-user-id="${userId}" data-action="navigate-user" role="button" tabindex="0">
-                <div class="col-rank">#${entry.rank}</div>
-                <div class="col-player">${playerCellHTML}</div>
-                <div class="col-score">${(entry.score || entry.total_score || 0).toLocaleString()}</div>
-                ${gamesColumn}
-                ${rewardsColumn}
-            </div>
-        `;
-    }
-
-    getRewardContent(entry, rewardContent) {
-        const reward = this.rewards.find(r => {
-            return entry.rank >= r.rank_start && entry.rank <= r.rank_end;
+    renderRanking(entries) {
+        const showGames = !this.currentGameId;
+        const showPrizes = this.currentTab === 'weekly';
+        const rows = entries.map(entry => {
+            const games = showGames ? `<span class="lx-rank-games">${formatNumber(entry.games_played)} games</span>` : '';
+            const prize = showPrizes ? this.renderRankPrize(entry.rank) : '';
+            return this.renderEntryRow(entry, games + prize);
         });
-        if (reward) {
-            const steemPart = reward.steem_reward > 0 ? `<span class="reward-steem">💎 ${reward.steem_reward} STEEM</span>` : '';
-            const coinPart = reward.coin_reward > 0 ? `<span class="reward-coins">🪙 ${reward.coin_reward}</span>` : '';
-            if (steemPart || coinPart) {
-                rewardContent = `${coinPart} ${steemPart}`;
-            }
-        }
-        return rewardContent;
-    }
-
-    generateRewardContent(entry, rewardContent) {
-        if (entry.coin_reward > 0) {
-            rewardContent += `<span class="reward-coins">🪙 ${entry.coin_reward}</span>`;
-        }
-        if (entry.steem_reward > 0) {
-            rewardContent += `<span class="reward-steem">💎 ${entry.steem_reward} STEEM</span>`;
-        }
-        if (entry.reward_sent && entry.steem_tx_id) {
-            rewardContent += `<span class="tx-id" style="font-size:0.82em; color:var(--text-muted);">TX:${entry.steem_tx_id.substring(0, 8)}...</span>`;
-        }
-        if (entry.reward_sent) {
-            rewardContent += `<span style="font-size:0.95em;">✅</span>`;
-        }
-        return rewardContent;
+        return renderRankList(rows);
     }
 
     /**
@@ -597,7 +427,6 @@ class LeaderboardRenderer {
             }
 
             container.innerHTML = this.renderWinnersHistory(data.winners);
-            this.attachCollapsibleHandlers();
 
         } catch (error) {
             console.error('Error loading winners:', error);
@@ -631,46 +460,23 @@ class LeaderboardRenderer {
     }
 
     /**
-     * Render week group of winners
+     * One past week, folded: the prizes it paid under each winner
      */
     renderWeekGroup(group) {
-        const start = new Date(group.week_start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        const end = new Date(group.week_end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-        const weekId = `week_${group.week_start.replaceAll(/[^\w]/g, '')}_${group.week_end.replaceAll(/[^\w]/g, '')}`;
+        const rows = group.winners.map(winner => {
+            const paid = winner.reward_sent
+                ? `<span class="lx-prize lx-prize--paid" title="${escapeHtml(winner.steem_tx_id || '')}">Paid</span>`
+                : '';
+            return this.renderEntryRow(winner, rewardChips({ coins: winner.coin_reward, steem: winner.steem_reward }) + paid);
+        });
         return `
-            <div class="week-group" id="${weekId}">
-                <h3 class="week-title collapsible" data-toggle="${weekId}" style="cursor:pointer; user-select:none; display:flex; align-items:center; gap:10px;">
-                    <span style="font-size:1.1em;">📅</span>
-                    <span>Week: ${start} - ${end}</span>
-                    <span class="toggle-arrow" style="margin-left:auto; font-size:1.2em; transition:transform 0.2s;">▼</span>
-                </h3>
-                <div class="collapsible-content" style="display:none;">
-                    ${this.renderLeaderboardTable(group.winners)}
-                </div>
-            </div>
+            <details class="week-group">
+                <summary class="week-title">${formatWeekSpan(group.week_start, group.week_end, { withYear: true })}</summary>
+                ${renderRankList(rows)}
+            </details>
         `;
     }
-    /**
-     * After rendering, attach collapsible logic to week groups
-     */
-    attachCollapsibleHandlers() {
-        document.querySelectorAll('.week-title.collapsible').forEach(title => {
-            const weekId = title.dataset.toggle;
-            const group = document.getElementById(weekId);
-            if (!group) return;
-            const content = group.querySelector('.collapsible-content');
-            const arrow = title.querySelector('.toggle-arrow');
-            // Start collapsed
-            content.style.display = 'none';
-            arrow.style.transform = 'rotate(0deg)';
-            title.onclick = () => {
-                const isOpen = content.style.display === 'block';
-                content.style.display = isOpen ? 'none' : 'block';
-                arrow.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
-            };
-        });
-    }
-    // ...existing code...
+
     destroy() {
         if (this.countdownInterval) {
             clearInterval(this.countdownInterval);
@@ -685,15 +491,16 @@ class LeaderboardRenderer {
     }
 }
 /**
- * Render the leaderboard page
+ * Render the leaderboard page (#/leaderboard, or #/leaderboard/:id on one game)
+ * @param {{id?: string}} [params]
  */
-export async function renderLeaderboard() {
+export async function renderLeaderboard(params = {}) {
     // Destroy previous instance if exists
     if (leaderboardRenderer) {
         leaderboardRenderer.destroy();
     }
     
-    const renderer = new LeaderboardRenderer();
+    const renderer = new LeaderboardRenderer(params.id || null);
     leaderboardRenderer = renderer;
     await renderer.render();
 }

@@ -1,440 +1,83 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Game Platform - Authentication</title>
-    <link rel="stylesheet" href="./css/variables.css">
-    <link rel="stylesheet" href="./css/layout.css">
-    <link rel="stylesheet" href="./css/auth.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Sign in · Cur8 Games</title>
+    <meta name="description" content="Sign in to Cur8 Games: free browser games with weekly prizes in coins and STEEM.">
+    <meta name="theme-color" content="#0B0D17">
+    <meta name="color-scheme" content="dark">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+    <link rel="stylesheet" href="./css/lounge-tokens.css">
+    <link rel="stylesheet" href="./css/signin.css">
 </head>
 <body>
-    <main class="container">
-        <div class="auth-container">
-            <!-- Hero Section -->
-            <div class="hero-section">
-                <img src="./icons/icon-192x192.png" alt="Cur8 Games Logo" class="hero-logo">
-                <h1 class="hero-title">Cur8 Games</h1>
-                <p class="hero-subtitle">Play. Earn. Compete.</p>
-                <div class="hero-stats">
-                    <div class="stat-pill">
-                        <span class="stat-icon">🏆</span>
-                        <span>Weekly Prizes</span>
-                    </div>
-                    <div class="stat-pill">
-                        <span class="stat-icon">💰</span>
-                        <span>Real Rewards</span>
-                    </div>
-                </div>
+    <main class="si-page">
+        <header class="si-hero">
+            <img class="si-logo" src="./icons/icon-192x192.png" alt="" width="72" height="72" decoding="async">
+            <h1 class="si-title">Cur8 Games</h1>
+            <p class="si-lead">Free browser games with weekly prizes in coins and STEEM.</p>
+        </header>
+
+        <div class="si-notice" data-si="notice" role="status" hidden></div>
+
+        <section class="si-card" aria-labelledby="si-card-title">
+            <h2 class="si-card-title" id="si-card-title">Sign in</h2>
+
+            <div class="si-tabs" role="tablist" aria-label="How to sign in" data-si="tabs">
+                <button type="button" class="si-tab" role="tab" id="si-tab-keychain" data-method="keychain"
+                    aria-controls="si-panel-keychain" aria-selected="true">Keychain</button>
+                <button type="button" class="si-tab" role="tab" id="si-tab-postingkey" data-method="postingkey"
+                    aria-controls="si-panel-postingkey" aria-selected="false" tabindex="-1">Posting key</button>
+                <button type="button" class="si-tab" role="tab" id="si-tab-guest" data-method="guest"
+                    aria-controls="si-panel-guest" aria-selected="false" tabindex="-1">Guest</button>
             </div>
 
-            <div class="auth-card-unified">
-                <!-- Method Switcher -->
-                <div class="method-switcher">
-                    <button class="method-tab active" data-method="keychain" onclick="switchAuthMethod('keychain')">
-                        <span>🔐</span> Keychain
-                    </button>
-                    <button class="method-tab" data-method="postingkey" onclick="switchAuthMethod('postingkey')">
-                        <span>🔑</span> Posting Key
-                    </button>
-                    <button class="method-tab" data-method="anonymous" onclick="switchAuthMethod('anonymous')">
-                        <span>👤</span> Anonymous
-                    </button>
-                </div>
+            <form class="si-panel" id="si-panel-keychain" role="tabpanel" aria-labelledby="si-tab-keychain"
+                data-method="keychain" novalidate>
+                <p class="si-text">Steem Keychain signs a message for you: your keys never leave the extension.</p>
+                <label class="si-label" for="keychainUsername">Steem username</label>
+                <input class="si-input" type="text" id="keychainUsername" name="username" autocomplete="username"
+                    autocapitalize="none" spellcheck="false" placeholder="username">
+                <button type="submit" class="si-btn">Sign in with Keychain</button>
+                <p class="si-status" data-si="status" aria-live="polite"></p>
+            </form>
 
-                <!-- Keychain Method -->
-                <div class="auth-method-content active" id="keychain-content">
-                    <div class="method-description">
-                        <h3>🔐 Steem Keychain</h3>
-                        <p>Authenticate securely via browser extension</p>
-                    </div>
-                    
-                    <div class="auth-form-inline">
-                        <div class="form-group-compact">
-                            <input type="text" id="keychainUsername" placeholder="Steem username" />
-                        </div>
-                    </div>
-                    
-                    <button class="btn-auth btn-auth-primary" onclick="loginWithSteem()">
-                        <span class="btn-icon">🔑</span>
-                        <span>Sign with Keychain</span>
-                    </button>
-                    
-                    <div id="steemStatus" class="auth-status"></div>
-                </div>
+            <form class="si-panel" id="si-panel-postingkey" role="tabpanel" aria-labelledby="si-tab-postingkey"
+                data-method="postingkey" method="post" action="javascript:void(0);" autocomplete="on" novalidate hidden>
+                <p class="si-text">The server checks the key on the Steem blockchain. This browser keeps it encrypted,
+                    to sign your posts on Pings.</p>
+                <label class="si-label" for="postingKeyUsername">Steem username</label>
+                <input class="si-input" type="text" id="postingKeyUsername" name="username"
+                    autocomplete="username webauthn" autocapitalize="none" spellcheck="false" placeholder="username">
+                <label class="si-label" for="postingKey">Posting key</label>
+                <input class="si-input" type="password" id="postingKey" name="password"
+                    autocomplete="current-password webauthn" placeholder="5…">
+                <button type="submit" class="si-btn">Sign in</button>
+                <p class="si-status" data-si="status" aria-live="polite"></p>
+            </form>
 
-                <!-- Posting Key Method -->
-                <div class="auth-method-content" id="postingkey-content">
-                    <div class="method-description">
-                        <h3>🔑 Posting Key Login</h3>
-                        <p>Login with your Steem username and posting key</p>
-                    </div>
-                    
-                    <form id="postingKeyForm" method="post" action="javascript:void(0);" autocomplete="on" onsubmit="return handlePostingKeySubmit(event)">
-                        <div class="auth-form-inline">
-                            <div class="form-group-compact">
-                                <label for="postingKeyUsername" style="display:none;">Username</label>
-                                <input type="text" id="postingKeyUsername" name="username" autocomplete="username webauthn" placeholder="Steem username" />
-                            </div>
-                            <div class="form-group-compact">
-                                <label for="postingKey" style="display:none;">Password</label>
-                                <input type="password" id="postingKey" name="password" autocomplete="current-password webauthn" placeholder="Posting key" />
-                            </div>
-                        </div>
-                        
-                        <button type="submit" class="btn-auth btn-auth-primary">
-                            <span class="btn-icon">🔓</span>
-                            <span>Login with Key</span>
-                        </button>
-                    </form>
-                    
-                    <div id="postingKeyStatus" class="auth-status"></div>
-                </div>
+            <form class="si-panel" id="si-panel-guest" role="tabpanel" aria-labelledby="si-tab-guest"
+                data-method="guest" novalidate hidden>
+                <p class="si-text">Play right away, no account needed. Guests are left out of the leaderboards,
+                    the prizes, the quests and the daily rewards.</p>
+                <button type="submit" class="si-btn">Play as a guest</button>
+                <p class="si-status" data-si="status" aria-live="polite"></p>
+            </form>
+        </section>
 
-                <!-- Anonymous Method -->
-                <div class="auth-method-content" id="anonymous-content">
-                    <div class="method-description">
-                        <h3>👤 Play Anonymous</h3>
-                        <p>Start playing without a Steem account (No Rewards)</p>
-                    </div>
-                    
-                    <button class="btn-auth btn-auth-primary" onclick="playAnonymous()">
-                        <span class="btn-icon">🚀</span>
-                        <span>Play Now</span>
-                    </button>
-                    
-                    <div id="anonStatus" class="auth-status"></div>
-                </div>
-            </div>
-            
- 
-        </div>
+        <p class="si-foot">No Keychain in this browser?
+            <a href="https://chrome.google.com/webstore/detail/steem-keychain/lkcjlnjfpbikmcmbachjpdbijejflpcm"
+                target="_blank" rel="noopener">Get Steem Keychain</a></p>
     </main>
-    
-    <!-- Load environment config first -->
+
     <script src="/env.js"></script>
-    
-    <script>
-        // Get API URL from globalThis.ENV
-        const API_BASE = `${globalThis.ENV?.API_URL || 'http://localhost:8000'}/users`;
-        
-        // Switch authentication method
-        function switchAuthMethod(method) {
-            // Update tabs
-            document.querySelectorAll('.method-tab').forEach(tab => {
-                tab.classList.remove('active');
-            });
-            document.querySelector(`[data-method="${method}"]`).classList.add('active');
-            
-            // Update content
-            document.querySelectorAll('.auth-method-content').forEach(content => {
-                content.classList.remove('active');
-            });
-            document.getElementById(`${method}-content`).classList.add('active');
-        }
-        
-        // Check if Steem Keychain is installed
-        function checkSteemKeychain() {
-            return globalThis.steem_keychain !== undefined;
-        }
-        
-        // Login with Steem Keychain
-        async function loginWithSteem() {
-            const statusEl = document.getElementById('steemStatus');
-            const usernameInput = document.getElementById('keychainUsername');
-            
-            if (!checkSteemKeychain()) {
-                    statusEl.className = 'auth-status error';
-                    statusEl.innerHTML = '❌ SteemKeychain not detected! <br><small>Install the extension from <a href="https://chrome.google.com/webstore/detail/steem-keychain/lkcjlnjfpbikmcmbachjpdbijejflpcm" target="_blank">Chrome Web Store</a></small>';
-                statusEl.style.display = 'block';
-                return;
-            }
-            
-            const username = usernameInput.value.trim().toLowerCase();
-            
-            if (!username) {
-                statusEl.className = 'auth-status error';
-                statusEl.innerHTML = '❌ Enter your Steem username';
-                statusEl.style.display = 'block';
-                usernameInput.focus();
-                return;
-            }
-            
-            statusEl.className = 'auth-status info';
-            statusEl.innerHTML = '<span class="auth-loading"></span>Waiting for Keychain signature...';
-            statusEl.style.display = 'block';
-            
-            // Create message to sign (username + timestamp)
-            const timestamp = Math.floor(Date.now() / 1000);
-            const message = `${username}|${timestamp}`;
-            
-            statusEl.innerHTML = '<span class="auth-loading"></span>Waiting for Keychain signature...';
-            
-            // Request signature from Keychain
-            globalThis.steem_keychain.requestSignBuffer(
-                username,
-                message,
-                'Posting',
-                async function(response) {
-                    if (response.success) {
-                        try {
-                            // Send to backend for verification
-                            statusEl.innerHTML = '<span class="auth-loading"></span>Verifying signature...';
-                            
-                            const authResponse = await fetch(`${API_BASE}/steem-auth`, {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                credentials: 'include',
-                                body: JSON.stringify({
-                                    username: username,
-                                    signature: response.result,
-                                    message: message,
-                                    cur8_multiplier: 1
-                                })
-                            });
-                            
-                            const data = await authResponse.json();
-                            
-                            if (authResponse.ok) {
-                                statusEl.className = 'auth-status success';
-                                statusEl.innerHTML = `✓ ${data.message}<br><small>Multiplier: ${data.user.cur8_multiplier}x | Total XP: ${data.user.total_xp_earned}</small>`;
-                                
-                                // Save user to localStorage
-                                localStorage.setItem('currentUser', JSON.stringify(data.user));
-                                localStorage.setItem('authMethod', 'steem_keychain');
-                                await keepPostingKey(null);
-
-                                // Redirect to game platform after 2 seconds
-                                setTimeout(() => {
-                                    globalThis.location.href = '/';
-                                }, 2000);
-                            } else {
-                                throw new Error(data.detail || 'Authentication failed');
-                            }
-                            
-                        } catch (error) {
-                            statusEl.className = 'auth-status error';
-                            statusEl.innerHTML = `❌ Error: ${error.message}`;
-                        }
-                    } else {
-                        statusEl.className = 'auth-status error';
-                        statusEl.innerHTML = '❌ Signature rejected or failed';
-                    }
-                }
-            );
-        }
-        
-        // Login with Posting Key
-        function handlePostingKeySubmit(event) {
-            event.preventDefault();
-            loginWithPostingKey();
-            return false;
-        }
-        
-        // Keep the posting key (encrypted, js/PostingKeyVault.js) so pings are signed without asking again;
-        // any other login forgets it
-        async function keepPostingKey(account, postingKey = null) {
-            try {
-                const { default: vault } = await import('/js/PostingKeyVault.js');
-                await (account && postingKey ? vault.save(account, postingKey) : vault.clear());
-            } catch (error) {
-                console.warn('Posting key vault unavailable:', error);
-            }
-        }
-
-        async function loginWithPostingKey() {
-            const statusEl = document.getElementById('postingKeyStatus');
-            const usernameInput = document.getElementById('postingKeyUsername');
-            const postingKeyInput = document.getElementById('postingKey');
-            
-            const username = usernameInput.value.trim().toLowerCase();
-            const postingKey = postingKeyInput.value.trim();
-            
-            // Validate inputs
-            if (!username) {
-                statusEl.className = 'auth-status error';
-                statusEl.innerHTML = '❌ Enter your Steem username';
-                statusEl.style.display = 'block';
-                usernameInput.focus();
-                return;
-            }
-            
-            if (!postingKey) {
-                statusEl.className = 'auth-status error';
-                statusEl.innerHTML = '❌ Enter your posting key';
-                statusEl.style.display = 'block';
-                postingKeyInput.focus();
-                return;
-            }
-            
-            // Basic key format validation
-            if (postingKey.length < 50 || !postingKey.startsWith('5')) {
-                statusEl.className = 'auth-status error';
-                statusEl.innerHTML = '❌ Invalid posting key format. Steem keys start with "5" and are approximately 51 characters long';
-                statusEl.style.display = 'block';
-                return;
-            }
-            
-            statusEl.className = 'auth-status info';
-            statusEl.innerHTML = '<span class="auth-loading"></span>Verifying posting key...';
-            statusEl.style.display = 'block';
-            
-            try {
-                const response = await fetch(`${API_BASE}/steem-posting-key-auth`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify({
-                        username: username,
-                        posting_key: postingKey,
-                        cur8_multiplier: 1
-                    })
-                });
-                
-                const data = await response.json();
-                
-                if (response.ok) {
-                    statusEl.className = 'auth-status success';
-                    statusEl.innerHTML = `✓ ${data.message}<br><small>Multiplier: ${data.user.cur8_multiplier}x | Total XP: ${data.user.total_xp_earned}</small>`;
-                    
-                    // Clear the posting key from the input (security)
-                    postingKeyInput.value = '';
-                    
-                    // Save user to localStorage; the posting key only goes to the encrypted vault
-                    localStorage.setItem('currentUser', JSON.stringify(data.user));
-                    localStorage.setItem('authMethod', 'steem_posting_key');
-                    await keepPostingKey(username, postingKey);
-                    
-                    // Redirect to game platform after 2 seconds
-                    setTimeout(() => {
-                        globalThis.location.href = '/';
-                    }, 2000);
-                } else {
-                    throw new Error(data.detail || 'Authentication failed');
-                }
-                
-            } catch (error) {
-                statusEl.className = 'auth-status error';
-                statusEl.innerHTML = `❌ Error: ${error.message}`;
-            }
-        }
-        
-        // Play Anonymous
-        async function playAnonymous() {
-            const statusEl = document.getElementById('anonStatus');
-            
-            statusEl.className = 'auth-status info';
-            statusEl.innerHTML = '<span class="auth-loading"></span>Creating anonymous user...';
-            statusEl.style.display = 'block';
-            
-            try {
-                const response = await fetch(`${API_BASE}/anonymous`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    credentials: 'include',
-                    body: JSON.stringify({
-                        cur8_multiplier: 1
-                    })
-                });
-                
-                const data = await response.json();
-                
-                if (response.ok) {
-                    statusEl.className = 'auth-status success';
-                    statusEl.innerHTML = `✓ ${data.message}<br><small>ID: ${data.user.user_id}</small>`;
-                    
-                    // Save user to localStorage
-                    localStorage.setItem('currentUser', JSON.stringify(data.user));
-                    localStorage.setItem('authMethod', 'anonymous');
-                    await keepPostingKey(null);
-                    
-                    // Redirect to game platform after 1 second
-                    setTimeout(() => {
-                        globalThis.location.href = '/';
-                    }, 1000);
-                } else {
-                    throw new Error(data.detail || 'Failed to create anonymous user');
-                }
-                
-            } catch (error) {
-                statusEl.className = 'auth-status error';
-                statusEl.innerHTML = `❌ Error: ${error.message}`;
-            }
-        }
-        
-        // Show platform reset / session expired message if needed
-        function showPlatformResetMessage() {
-            const urlParams = new URLSearchParams(globalThis.location.search);
-            const reason = urlParams.get('reason');
-
-            const reasonMessages = {
-                platform_reset: { icon: '🔄', text: 'The platform has been reset. Please login again.' },
-                session_expired: { icon: '⏱️', text: 'Your session has expired. Please login again to continue.' }
-            };
-
-            if (reasonMessages[reason]) {
-                const { icon, text } = reasonMessages[reason];
-                // Create notification banner
-                const banner = document.createElement('div');
-                banner.className = 'platform-reset-banner';
-                banner.innerHTML = `
-                    <div class="reset-message">
-                        <span class="reset-icon">${icon}</span>
-                        <span>${text}</span>
-                        <button class="reset-close" onclick="this.parentElement.parentElement.remove()">✕</button>
-                    </div>
-                `;
-                banner.style.cssText = `
-                    position: fixed;
-                    top: 0;
-                    left: 0;
-                    right: 0;
-                    background: linear-gradient(135deg, #ff6b6b, #ff8e53);
-                    color: white;
-                    padding: 12px 20px;
-                    text-align: center;
-                    z-index: 9999;
-                    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-                `;
-                banner.querySelector('.reset-message').style.cssText = `
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    gap: 10px;
-                    font-weight: 500;
-                `;
-                banner.querySelector('.reset-close').style.cssText = `
-                    background: none;
-                    border: none;
-                    color: white;
-                    font-size: 18px;
-                    cursor: pointer;
-                    margin-left: 15px;
-                `;
-                document.body.prepend(banner);
-                
-                // Remove the query parameter from URL without reloading
-                globalThis.history.replaceState({}, document.title, globalThis.location.pathname);
-            }
-        }
-
-        // Check if user is already logged in
-        globalThis.addEventListener('load', () => {
-            // Show platform reset message if present
-            showPlatformResetMessage();
-            
-            const currentUser = localStorage.getItem('currentUser');
-            if (currentUser) {
-                const user = JSON.parse(currentUser);
-                if (confirm(`You are already authenticated as ${user.username || user.user_id}. Continue?`)) {
-                    globalThis.location.href = '/';
-                } else {
-                    localStorage.removeItem('currentUser');
-                    localStorage.removeItem('authMethod');
-                    keepPostingKey(null);
-                }
-            }
-        });
-    </script>
+    <script type="module" src="./js/signin/SignInPage.js"></script>
 </body>
 </html>

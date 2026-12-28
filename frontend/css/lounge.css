@@ -158,6 +158,12 @@
         --lx-fab-bottom: calc(var(--lx-tabbar-h) + 16px + env(safe-area-inset-bottom, 0px));
     }
 
+    /* Installed on iPhone the fixed navbar also holds the notch area: every page
+       starts that much lower, on top of the room it leaves for the navbar itself */
+    body.ios-pwa #app {
+        padding-top: env(safe-area-inset-top, 0px);
+    }
+
     /* The game starts right under the shorter navbar (49px; in the installed
        app the navbar also holds the notch area) */
     .game-player {
@@ -1955,12 +1961,6 @@ main .error-message {
     .catalog {
         padding-top: calc(var(--spacing-lg) + 45px);
         padding-inline: var(--spacing-sm);
-    }
-
-    body.ios-pwa .catalog,
-    html.ios-standalone .catalog,
-    body.display-standalone .catalog {
-        padding-top: calc(var(--spacing-lg) + 1.5rem + 70px);
     }
 
     /* On phones a slide is the cover, the title and the buttons */
@@ -7528,6 +7528,11 @@ a.wl-way:hover {
     /* Over the tab bar while the sheet is open */
     .navbar:has(.nav-menu.active) {
         z-index: 1002;
+    }
+
+    /* The floating gift would cover the multiplier on the sheet */
+    body:has(.nav-menu.active) .daily-login-trigger {
+        display: none;
     }
 
     /* Dims the page; a tap on it closes the sheet (nav.js closes on any outside click).

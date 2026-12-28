@@ -4,7 +4,7 @@
 
 /* Remove main padding for quest page */
 main:has(.quests) {
-    padding: 0 !important;
+    padding: 0;
 }
 
 .quests {

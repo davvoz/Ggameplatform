@@ -58,7 +58,10 @@
         z-index: 9000;
     }
 
-    body:has(#game-iframe.is-landscape) .navbar,
+    body:has(#game-iframe.is-landscape) .navbar {
+        display: none;
+    }
+
     body:has(#game-iframe.is-landscape) .game-exit {
         display: flex;
         top: max(10px, env(safe-area-inset-top));
@@ -88,7 +91,10 @@
         transform: translate(-50%, -50%) rotate(90deg);
     }
 
-    body:has(#game-iframe.is-landscape) .navbar,
+    body:has(#game-iframe.is-landscape) .navbar {
+        display: none;
+    }
+
     body:has(#game-iframe.is-landscape) .game-exit {
         display: flex;
         top: max(10px, env(safe-area-inset-top));

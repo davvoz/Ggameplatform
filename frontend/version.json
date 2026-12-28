@@ -1,8 +1,17 @@
 {
-  "version": "5.28.8",
-  "timestamp": "2026-12-23T20:56:01.815Z",
-  "buildNumber": 657,
+  "version": "6.0.0",
+  "timestamp": "2026-12-28T17:09:00.298Z",
+  "buildNumber": 658,
   "changelog": [
+    {
+      "version": "6.0.0",
+      "date": "2026-12-28",
+      "type": "major",
+      "changes": [
+        "breaking!: [PLATFORM] Cur8 Games has a brand new look, on every page and on every device",
+        "🔖 Bump version to 5.28.8 [skip-version]"
+      ]
+    },
     {
       "version": "5.28.8",
       "date": "2026-12-23",
@@ -83,16 +92,6 @@
       "changes": [
         "feat: [CV] add Chainvaders, a ranked pixel-art puzzle shooter",
         "🔖 Bump version to 5.27.2 [skip-version]"
-      ]
-    },
-    {
-      "version": "5.27.2",
-      "date": "2026-12-08",
-      "type": "patch",
-      "changes": [
-        "fix: [Pings] give the keyboard back to the game after the share button",
-        "fix: [NC] runaway train mission, a final boss you can beat, gamepad menus",
-        "🔖 Bump version to 5.27.1 [skip-version]"
       ]
     }
   ]
